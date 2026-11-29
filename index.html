@@ -381,7 +381,7 @@ select.chip{padding:0 8px}
 
 <script>
 {
-const BUILD='2026-11-30 00:08';
+const BUILD='2026-11-30 00:12';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -478,10 +478,16 @@ function loadSettings(){renderSig();$('#carS').textContent=carLink()?'הקישו
 
 /* ================= car agreements (temporary: the UI still lives in Apps Script) ================= */
 const CARKEY='signit_owner_url';
-const carValid=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?k=[0-9a-zA-Z]{16,}$/.test(u);
+/* finds the private link inside whatever was pasted (extra text, /u/0/, /a/<domain>/, other params) */
+function carParse(raw){const s=String(raw||'').trim();
+ const m=s.match(/https?:\/\/script\.google\.com\/(?:u\/\d+\/)?((?:a\/)?macros\/(?:[^\/\s]+\/)?s\/[\w-]+)\/(?:exec|dev)\b/);
+ if(!m)return{err:'לא מצאתי בקישור כתובת שמתחילה ב־https://script.google.com/macros/s/ ונגמרת ב־/exec'};
+ const k=s.match(/[?&#]k=([0-9a-zA-Z]{16,})/);
+ if(!k)return{err:'הכתובת נמצאה, אבל חסר בסוף המפתח: ?k= ומספר ארוך'};
+ return{url:`https://script.google.com/${m[1]}/exec?k=${k[1]}`}}
 const carLink=()=>{try{return localStorage.getItem(CARKEY)||''}catch(e){return''}};
 function openCar(){const u=carLink();$('#carReady').hidden=!u;$('#carSetup').hidden=!!u;if(u)$('#carOpen').href=u;else{$('#carUrl').value='';$('#carErr').textContent=''}}
-$('#carSave').onclick=()=>{const v=$('#carUrl').value.trim();if(!carValid(v)){$('#carErr').textContent='זה לא נראה כמו הקישור הפרטי. צריך את הקישור המלא, כולל ?k=';return}try{localStorage.setItem(CARKEY,v)}catch(e){}openCar();toast('הקישור נשמר')};
+$('#carSave').onclick=()=>{const r=carParse($('#carUrl').value);if(r.err){$('#carErr').textContent=r.err;return}try{localStorage.setItem(CARKEY,r.url)}catch(e){}openCar();toast('הקישור נשמר')};
 $('#carReset').onclick=()=>{try{localStorage.removeItem(CARKEY)}catch(e){}loadSettings();go('car')};
 
 /* ================= drafts ================= */
