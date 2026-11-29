@@ -16,6 +16,10 @@
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "shortcuts": [
+    { "name": "הסכמי רכב", "url": "./#car", "icons": [ { "src": "icon-192.png", "sizes": "192x192" } ] },
+    { "name": "מסמכים", "url": "./#docs", "icons": [ { "src": "icon-192.png", "sizes": "192x192" } ] }
+  ],
   "share_target": {
     "action": "./share-target",
     "method": "POST",

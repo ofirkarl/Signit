@@ -215,12 +215,41 @@ select.chip{padding:0 8px}
 </head>
 <body>
 
+<!-- ============ בית ============ -->
+<section class="view" id="v-home" hidden>
+ <header class="bar"><span class="brand"><img src="icon-192.png" alt=""><h1>Signit</h1></span><span style="flex:1"></span><button class="ib" data-go="settings" aria-label="הגדרות" title="הגדרות">⚙</button></header>
+ <div class="wrap">
+  <div class="card"><button class="hero" data-go="car"><span><h2>הסכמי רכב</h2><p>הסכם חדש, רשימת הסכמים ותמונות הרכב</p></span><span class="go">‹</span></button></div>
+  <div class="card">
+   <button class="hero" data-go="docs"><span><h2>מסמכים לחתימה</h2><p>מילוי וחתימה על PDF, שליחה לחתימה וסיכום תנאים</p></span><span class="go">‹</span></button>
+   <div class="row mt"><label class="btn1" for="file">פתיחת PDF</label><button class="btn2" data-go="docs">המסמכים שלי</button></div>
+  </div>
+ </div>
+</section>
+
+<!-- ============ רכב (זמני: הממשק עדיין ב־Apps Script) ============ -->
+<section class="view" id="v-car" hidden>
+ <header class="bar"><button class="ib" data-back aria-label="חזרה למסך הבית" title="חזרה">→</button><h1>הסכמי רכב</h1></header>
+ <div class="wrap">
+  <div id="carReady" hidden>
+   <p class="muted">הממשק של הסכמי הרכב עדיין נפתח בנפרד, ובהמשך יעבור לכאן.</p>
+   <a class="btn1 wide" id="carOpen" target="_blank" rel="noopener">פתיחת הסכמי הרכב</a>
+  </div>
+  <div id="carSetup" hidden>
+   <p class="muted">פעם אחת בלבד: הדביקו את הקישור הפרטי לניהול הסכמי הרכב (נגמר ב־<b>?k=</b> ומספר ארוך). הוא נשמר רק במכשיר הזה.</p>
+   <div class="fld"><label for="carUrl">הקישור הפרטי</label><input id="carUrl" class="ltr" placeholder="https://script.google.com/macros/s/…/exec?k=…" autocomplete="off"></div>
+   <p class="muted" id="carErr" style="color:var(--bad)"></p>
+   <button class="btn1 wide" id="carSave">שמירה</button>
+  </div>
+ </div>
+</section>
+
 <!-- ============ מסמכים ============ -->
 <section class="view" id="v-docs" hidden>
- <header class="bar"><span class="brand"><img src="icon-192.png" alt=""><h1>Signit מסמכים</h1></span><span style="flex:1"></span><button class="ib" data-go="settings" aria-label="הגדרות" title="הגדרות">⚙</button></header>
+ <header class="bar"><button class="ib" data-back aria-label="חזרה למסך הבית" title="חזרה">→</button><h1>מסמכים</h1><button class="ib" data-go="settings" aria-label="הגדרות" title="הגדרות">⚙</button></header>
  <div class="wrap">
   <label class="btn1 wide" for="file">פתיחת PDF מהמכשיר</label>
-  <p class="muted">אפשר גם לשתף לכאן PDF ישירות מוואטסאפ או מהמייל: שיתוף ← Signit מסמכים.</p>
+  <p class="muted">אפשר גם לשתף לכאן PDF ישירות מוואטסאפ או מהמייל: שיתוף ← Signit.</p>
   <div id="docsDraft"></div>
   <div class="sec">המסמכים שלי</div>
   <p class="muted" id="docsInfo"></p>
@@ -255,6 +284,8 @@ select.chip{padding:0 8px}
    <div class="fld mt"><label for="aboutMe">עליי</label><textarea id="aboutMe" style="min-height:70px"></textarea></div>
    <div class="fld"><label for="prio">נושאים שהסוכן בודק, נושא בכל שורה</label><textarea id="prio"></textarea></div>
   </div>
+  <div class="sec">הסכמי רכב</div>
+  <div class="card"><p class="muted" style="margin-top:0" id="carS"></p><button class="btn2 wide" id="carReset">החלפת הקישור הפרטי</button></div>
   <p class="muted" style="text-align:center;margin-top:20px">גרסה <span id="buildV"></span></p>
  </div>
 </section>
@@ -350,7 +381,7 @@ select.chip{padding:0 8px}
 
 <script>
 {
-const BUILD='2026-11-29 23:50';
+const BUILD='2026-11-30 00:08';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -397,11 +428,11 @@ let cur='',layers=[];
 
 function show(v){if(v===cur)return;cur=v;$('#toast').classList.remove('on');
  $$('.view').forEach(e=>e.hidden=e.id!=='v-'+v);
- if(v==='docs')loadDocs();if(v==='settings')loadSettings();
+ if(v==='docs')loadDocs();if(v==='settings')loadSettings();if(v==='car')openCar();
  if(v!=='doc')window.scrollTo(0,0)}
 function go(v){if(v===cur)return;history.pushState({v},'');show(v)}
-function back(){if(history.state&&history.state.v&&history.length>1)history.back();else show('docs')}
-addEventListener('popstate',e=>{if(layers.length){const l=layers.pop();if(l==='sheet')hideSheet();else if(l==='field')hideField();return}show((e.state&&e.state.v)||'docs')});
+function back(){if(history.state&&history.state.v&&history.state.v!=='home'&&history.length>1)history.back();else show('home')}
+addEventListener('popstate',e=>{if(layers.length){const l=layers.pop();if(l==='sheet')hideSheet();else if(l==='field')hideField();return}show((e.state&&e.state.v)||'home')});
 function pushLayer(l){layers.push(l);history.pushState({v:cur,l:layers.length},'')}
 function swapLayer(to){layers[layers.length-1]=to}
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go)}if(e.target.closest('[data-back]'))back()});
@@ -443,7 +474,15 @@ PROFILE.forEach(([k])=>{const i=$('#pf-'+k);i.value=S.profile[k]||'';i.oninput=(
 const prioEl=$('#prio'),aboutEl=$('#aboutMe');prioEl.value=LS.get('pf.prio',DEF_PRIO.join('\n'));aboutEl.value=LS.get('pf.about',DEF_ABOUT);
 prioEl.oninput=()=>{LS.set('pf.prio',prioEl.value);pushSettings()};aboutEl.oninput=()=>{LS.set('pf.about',aboutEl.value);pushSettings()};
 $('#srvUrl').value=S.srv?.url||'';$('#srvKey').value=S.srv?.k||'';
-function loadSettings(){renderSig()}
+function loadSettings(){renderSig();$('#carS').textContent=carLink()?'הקישור הפרטי שמור במכשיר הזה.':'עוד לא נשמר קישור פרטי.'}
+
+/* ================= car agreements (temporary: the UI still lives in Apps Script) ================= */
+const CARKEY='signit_owner_url';
+const carValid=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?k=[0-9a-zA-Z]{16,}$/.test(u);
+const carLink=()=>{try{return localStorage.getItem(CARKEY)||''}catch(e){return''}};
+function openCar(){const u=carLink();$('#carReady').hidden=!u;$('#carSetup').hidden=!!u;if(u)$('#carOpen').href=u;else{$('#carUrl').value='';$('#carErr').textContent=''}}
+$('#carSave').onclick=()=>{const v=$('#carUrl').value.trim();if(!carValid(v)){$('#carErr').textContent='זה לא נראה כמו הקישור הפרטי. צריך את הקישור המלא, כולל ?k=';return}try{localStorage.setItem(CARKEY,v)}catch(e){}openCar();toast('הקישור נשמר')};
+$('#carReset').onclick=()=>{try{localStorage.removeItem(CARKEY)}catch(e){}loadSettings();go('car')};
 
 /* ================= drafts ================= */
 const IDB={db:null,async open(){if(this.db)return this.db;return this.db=await new Promise((res,rej)=>{try{const r=indexedDB.open('signitdocs',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
@@ -991,8 +1030,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdat
 renderSig();
 if(MODE==='signer'){history.replaceState({v:'msg'},'');startSigner()}
 else{
- const start=(location.hash||'').replace('#','');history.replaceState({v:'docs'},'',location.pathname);show('docs');
- if(start==='settings')go('settings');
+ const start=(location.hash||'').replace('#','');history.replaceState({v:'home'},'',location.pathname);show('home');
+ if(['car','docs','settings'].includes(start))go(start);
  connUI(!!S.srv);if(S.srv)own('ping').then(r=>{S.hasApi=r.hasApiKey;connUI(true,r.email);pullSettings()}).catch(()=>connUI(false));
  if(Q.get('shared')&&'caches' in window){caches.open('sd-shared').then(async c=>{const r=await c.match('./shared-file');if(!r){toast('לא הגיע קובץ מהשיתוף');return}const name=decodeURIComponent(r.headers.get('X-Name')||'מסמך.pdf');const buf=new Uint8Array(await r.arrayBuffer());await c.delete('./shared-file');openBytes(buf,name.replace(/\.pdf$/i,''))}).catch(()=>{})}
  if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(p.files&&p.files.length){const f=await p.files[0].getFile();openFile(f)}});
