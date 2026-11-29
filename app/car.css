@@ -83,3 +83,8 @@ details summary{cursor:pointer;font-weight:700}
 .info-item h3{margin:0 0 4px;font-size:14px;color:var(--muted)}
 .info-item .val{font-size:18px;font-weight:800;white-space:pre-wrap}
 .info-item img{width:100%;border-radius:10px;border:1px solid var(--line);margin-top:6px}
+/* customer suggestions under "לכבוד" and "ח.פ" */
+.sugg{border:1px solid var(--line);border-radius:12px;background:#fff;margin:-6px 0 12px;overflow:hidden}
+.sugg button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:right;border:0;border-bottom:1px solid var(--line);background:#fff;padding:11px 12px;font:inherit;color:var(--ink)}
+.sugg button:last-child{border-bottom:0}
+.sugg small{color:var(--muted)}

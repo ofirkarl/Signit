@@ -51,8 +51,52 @@ const API = {
   ping: ping, ownerInit: ownerInit, saveSettings: saveSettings, createContract: createContract,
   uploadPhoto: uploadPhoto, sharePhotos: sharePhotos, uploadAsset: uploadAsset,
   listContracts: listContracts, deleteContract: deleteContract,
-  getSign: getSign, listPhotos: listPhotos, getImage: getImage, submitSign: submitSign
+  getSign: getSign, listPhotos: listPhotos, getImage: getImage, submitSign: submitSign,
+  listCustomers: listCustomers, deleteCustomer: deleteCustomer
 };
+
+/* ---------- מאגר לקוחות (חברות ההפקה) ----------
+   customers.json בתיקיית נתוני המערכת. מזהה לקוח: ח.פ (ספרות בלבד), ואם אין ח.פ, השם. */
+function custName_(v) { return String(v || '').trim().replace(/\s+/g, ' '); }
+function custKey_(c) {
+  const hp = String(c.hp || '').replace(/\D/g, '');
+  return hp ? 'hp:' + hp : 'n:' + custName_(c.to).toLowerCase();
+}
+function customers_(f) {
+  const list = readJson_((f || folders_()).data, 'customers.json') || [];
+  return list.sort((a, b) => String(b.lastUsed || '').localeCompare(String(a.lastUsed || '')));
+}
+/* מוסיף או מעדכן לקוח. בלי נעילה: מי שקורא לה אחראי לנעילה. */
+function upsertCustomer_(c) {
+  const to = custName_(c.to), hp = String(c.hp || '').trim();
+  if (!to && !hp.replace(/\D/g, '')) return null;
+  const f = folders_(), list = customers_(f), key = custKey_({ to: to, hp: hp });
+  let cur = list.find(x => x.key === key);
+  if (!cur && key.indexOf('hp:') === 0) {           // לקוח שנשמר קודם בלי ח.פ
+    const nk = 'n:' + to.toLowerCase();
+    cur = list.find(x => x.key === nk);
+    if (cur) cur.key = key;
+  }
+  if (!cur) { cur = { key: key }; list.push(cur); }
+  if (to) cur.to = to;
+  if (hp) cur.hp = hp;
+  if (c.phone) cur.phone = String(c.phone).trim();
+  if (c.signer) cur.signer = c.signer;
+  cur.lastUsed = new Date().toISOString();
+  writeJson_(f.data, 'customers.json', list);
+  return customers_(f);
+}
+function listCustomers(k) { checkKey_(k); return customers_(); }
+function deleteCustomer(k, key) {
+  checkKey_(k);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const f = folders_();
+    writeJson_(f.data, 'customers.json', customers_(f).filter(x => x.key !== key));
+    return customers_(f);
+  } finally { lock.releaseLock(); }
+}
 
 function ping(k) {
   checkKey_(k);
@@ -116,7 +160,9 @@ function ownerInit(k) {
   const s = settings_();
   if (s.sigFileId) { try { s.sigDataUrl = fileToDataUrl_(s.sigFileId); } catch (err) {} }
   if (!s.email) s.email = Session.getEffectiveUser().getEmail();
-  return { settings: s, contracts: listContracts(k), folderUrl: folders_().root.getUrl() };
+  let customers = [];
+  try { customers = customers_(); } catch (err) {}
+  return { settings: s, contracts: listContracts(k), folderUrl: folders_().root.getUrl(), customers: customers };
 }
 
 function saveSettings(k, s) {
@@ -144,7 +190,14 @@ function createContract(k, rec, photos) {
   rec.photoCount = 0;
   rec.folderId = contractFolder_(rec).getId();
   writeJson_(f.data, 'c_' + rec.id + '.json', rec);
-  return { id: rec.id, url: appUrl_() + '?id=' + rec.id + '&t=' + rec.token };
+  let customers = null;                               // מאגר הלקוחות: תקלה כאן לא מפילה את יצירת ההסכם
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+    customers = upsertCustomer_({ to: rec.f.to, hp: rec.f.hp, phone: rec.f.phone });
+  } catch (err) {
+  } finally { try { lock.releaseLock(); } catch (err) {} }
+  return { id: rec.id, url: appUrl_() + '?id=' + rec.id + '&t=' + rec.token, customers: customers };
 }
 
 /* תיקייה לכל השכרה: הסכם חתום, רישיון ותמונות הרכב */
@@ -308,6 +361,9 @@ function submitSign(id, t, payload) {
     rec.pdfId = file.getId();
     rec.pdfUrl = file.getUrl();
     writeJson_(x.f.data, 'c_' + rec.id + '.json', rec);
+    try {                                             // פרטי החותם נשמרים אצל הלקוח (כבר בתוך הנעילה)
+      upsertCustomer_({ to: rec.f.to, hp: rec.f.hp, signer: { name: payload.name, idnum: payload.idnum, email: payload.email || '' } });
+    } catch (err) {}
 
     const to = s.email || Session.getEffectiveUser().getEmail();
     const subj = 'הסכם רכב חתום – ' + rec.f.to + ' – ' + (rec.f.fromTxt || '');

@@ -359,8 +359,10 @@ function renderNew(){
   shell(`
   <div class="card">
     <div class="seg"><button data-type="daily" class="${!m?'on':''}">יומי</button><button data-type="monthly" class="${m?'on':''}">חודשי</button></div>
-    <label class="f"><span>לכבוד (חברת ההפקה)</span><input id="to" value="${esc(n.to)}" placeholder="למשל: מאי טי וי תקשורת בע&quot;מ"></label>
-    <label class="f"><span>ח.פ</span><input id="hp" class="ltr" inputmode="numeric" value="${esc(n.hp)}"></label>
+    <label class="f"><span>לכבוד (חברת ההפקה)</span><input id="to" value="${esc(n.to)}" placeholder="למשל: מאי טי וי תקשורת בע&quot;מ" autocomplete="off"></label>
+    <div class="sugg" id="sgTo" hidden></div>
+    <label class="f"><span>ח.פ</span><input id="hp" class="ltr" inputmode="numeric" value="${esc(n.hp)}" autocomplete="off"></label>
+    <div class="sugg" id="sgHp" hidden></div>
     <div class="row">
       <label class="f"><span>מתאריך</span><input type="date" id="from" value="${n.from}"></label>
       <label class="f"><span>עד תאריך</span><input type="date" id="until" value="${n.until}"></label>
@@ -392,6 +394,8 @@ function renderNew(){
   <button class="btn main" id="create">יצירת קישור לחתימה</button>
   `);
   ROOT.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{collect();if(n.type===b.dataset.type)return;const keep={to:n.to,hp:n.hp,from:n.from,until:n.until,phone:n.phone,date:n.date};NEW=blankNew(b.dataset.type);Object.assign(NEW,keep);renderNew()});
+  setupSuggest($('#to'),$('#sgTo'),'to');
+  setupSuggest($('#hp'),$('#sgHp'),'hp');
   damageEditor($('#dmg'),n);
   drawThumbs();
   $('#photoIn').onchange=async e=>{busy('מכין תמונות…');const fs=[...e.target.files];let bad=0;try{for(let i=0;i<fs.length;i++){busy(`מכין תמונות… ${i+1}/${fs.length}`);const d=await compress(fs[i],2000,.82);if(d)n.photos.push(d);else bad++}}finally{e.target.value='';busy(false);drawThumbs()}if(bad)toast(`${bad} תמונות לא נטענו ודולגו`)};
@@ -404,6 +408,30 @@ function renderNew(){
     s.defaultDamages=n.damages.map(d=>({x:d.x,y:d.y,note:d.note||'',photoId:d.photoId||'',thumb:d.thumb||''}));
     busy('שומר…');try{await run('saveSettings',BOOT.k,s);OW.settings.defaultDamages=s.defaultDamages;busy(false);toast('נשמר כמצב הקבוע')}catch(e){busy(false);toast('שגיאה: '+e.message)}
   };
+}
+/* מאגר לקוחות: הצעות בזמן הקלדה ב"לכבוד" וב"ח.פ". בחירה ממלאת שם, ח.פ וטלפון. */
+function custMatches(q,field){
+  q=String(q||'').trim().toLowerCase();if(!q)return[];const d=q.replace(/\D/g,'');
+  return (OW.customers||[]).filter(c=>field==='hp'
+    ?(d&&String(c.hp||'').replace(/\D/g,'').includes(d))
+    :String(c.to||'').toLowerCase().includes(q)).slice(0,5);
+}
+function setupSuggest(inp,box,field){
+  const hide=()=>{box.hidden=true;box.innerHTML=''};
+  const draw=()=>{
+    const L=custMatches(inp.value,field);
+    if(!L.length){hide();return}
+    box.innerHTML=L.map((c,i)=>`<button type="button" data-cs="${i}">${esc(field==='hp'?c.hp:c.to)}<small>${esc(field==='hp'?c.to:(c.hp?'ח.פ '+c.hp:''))}</small></button>`).join('');
+    box.hidden=false;
+    box.querySelectorAll('[data-cs]').forEach(b=>b.onpointerdown=e=>{e.preventDefault();pickCustomer(L[+b.dataset.cs]);hide()});
+  };
+  inp.addEventListener('input',draw);
+  inp.addEventListener('blur',()=>setTimeout(hide,150));
+}
+function pickCustomer(c){
+  $('#to').value=c.to||'';$('#hp').value=c.hp||'';
+  if(c.phone&&$('#phone'))$('#phone').value=c.phone;
+  collect();toast('פרטי הלקוח מולאו');
 }
 function drawThumbs(){
   const n=NEW;$('#thumbs').innerHTML=n.photos.map((p,i)=>`<div><img src="${p}"><button class="x" data-rm="${i}">×</button></div>`).join('');
@@ -436,6 +464,7 @@ async function createNow(){
   busy('יוצר קישור…');
   try{
     const r=await run('createContract',BOOT.k,rec,[]);
+    if(r.customers)OW.customers=r.customers;
     await uploadPhotos(r.id,photos);busy(false);
     const s=OW.settings;const msg=fill(s.waText||DEFAULT_SETTINGS.waText,{'קישור':r.url,'שם':s.ownerName||''});
     const md=$('#modal');
@@ -551,7 +580,20 @@ function renderSettings(){
     <div id="infoList" style="margin-top:10px"></div>
     <button class="btn ghost small" id="addInfo">+ פריט חדש</button>
   </div>
+  <div class="card"><h2>לקוחות</h2>
+    <p class="hint" style="margin-top:0">כל הסכם חדש שומר את הלקוח לבד. בהקלדה של "לכבוד" או "ח.פ" מוצעים הלקוחות השמורים.</p>
+    <div id="custList" style="margin-top:6px"></div>
+  </div>
   <button class="btn main" id="saveS">שמירה</button>`);
+  const drawCust=()=>{
+    const L=OW.customers||[];
+    $('#custList').innerHTML=L.length?L.map((c,i)=>`<div class="list-item"><div><b>${esc(c.to||'')}</b><div class="sub">${[c.hp?'ח.פ '+c.hp:'',c.phone||'',c.signer&&c.signer.name?'חתם/ה: '+c.signer.name:''].filter(Boolean).map(esc).join(' · ')}</div></div>
+      <button class="btn ghost small" data-cdel="${i}">מחיקה</button></div>`).join(''):'<p class="hint">עוד אין לקוחות שמורים.</p>';
+    ROOT.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=async()=>{const c=L[+b.dataset.cdel];
+      if(!confirm(`למחוק את "${c.to||c.hp}" ממאגר הלקוחות? ההסכמים שלו לא יימחקו.`))return;
+      busy('מוחק…');try{OW.customers=await run('deleteCustomer',BOOT.k,c.key);busy(false);drawCust();toast('הלקוח נמחק מהמאגר')}catch(e){busy(false);toast('שגיאה: '+e.message)}});
+  };
+  drawCust();
   const INFO=JSON.parse(JSON.stringify(s.infoItems||[{title:'רישיון רכב',text:'',photoId:''},{title:'קוד אימובילייזר',text:'',photoId:''}]));
   const drawInfo=()=>{
     $('#infoList').innerHTML=INFO.map((it,i)=>`<div class="card" style="margin:0 0 10px;background:#fff">
@@ -593,7 +635,7 @@ async function ownerStart(){
   try{
     const r=await run('ownerInit',BOOT.k);
     OW.settings=Object.assign({},DEFAULT_SETTINGS,r.settings);
-    OW.contracts=r.contracts;OW.folderUrl=r.folderUrl;
+    OW.contracts=r.contracts;OW.folderUrl=r.folderUrl;OW.customers=r.customers||[];
     busy(false);ownerRender();
   }catch(e){busy(false);$('#app').innerHTML=`<div class="wrap"><div class="card">שגיאה בטעינה: ${esc(e.message)}</div></div>`}
 }
