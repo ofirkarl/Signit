@@ -9,7 +9,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Amatic+SC:wght@700&family=Karantina:wght@400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Amatic+SC:wght@700&family=Karantina:wght@400&family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
@@ -208,6 +208,9 @@ select.chip{padding:0 8px}
 #toast{position:fixed;top:calc(env(safe-area-inset-top) + 68px);left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:14px;z-index:80;display:none;max-width:92vw;font-size:15px;align-items:center;gap:12px;box-shadow:0 6px 20px #0003}
 #toast.on{display:flex}
 #toast button{border:0;background:transparent;color:inherit;text-decoration:underline;min-height:32px}
+/* car: the car screen has its own sticky header, so ours scrolls away */
+#v-car{padding-bottom:0}
+#v-car>.bar{position:static}
 .center{text-align:center;padding:40px 20px}
 .center h1{font-size:28px;line-height:1.15;margin:0 0 8px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -227,14 +230,12 @@ select.chip{padding:0 8px}
  </div>
 </section>
 
-<!-- ============ רכב (זמני: הממשק עדיין ב־Apps Script) ============ -->
+<!-- ============ רכב (הממשק עצמו ב־app/car.js, בתוך shadow root) ============ -->
 <section class="view" id="v-car" hidden>
  <header class="bar"><button class="ib" data-back aria-label="חזרה למסך הבית" title="חזרה">→</button><h1>הסכמי רכב</h1></header>
+ <div id="carHost" hidden></div>
  <div class="wrap">
-  <div id="carReady" hidden>
-   <p class="muted">הממשק של הסכמי הרכב עדיין נפתח בנפרד, ובהמשך יעבור לכאן.</p>
-   <a class="btn1 wide" id="carOpen" target="_blank" rel="noopener">פתיחת הסכמי הרכב</a>
-  </div>
+  <p class="muted" id="carLoadErr" style="color:var(--bad)" hidden></p>
   <div id="carSetup" hidden>
    <p class="muted">פעם אחת בלבד: הדביקו את הקישור הפרטי לניהול הסכמי הרכב (נגמר ב־<b>?k=</b> ומספר ארוך). הוא נשמר רק במכשיר הזה.</p>
    <div class="fld"><label for="carUrl">הקישור הפרטי</label><input id="carUrl" class="ltr" placeholder="https://script.google.com/macros/s/…/exec?k=…" autocomplete="off"></div>
@@ -381,7 +382,7 @@ select.chip{padding:0 8px}
 
 <script>
 {
-const BUILD='2026-11-30 00:12';
+const BUILD='2026-11-30 00:37';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -486,7 +487,14 @@ function carParse(raw){const s=String(raw||'').trim();
  if(!k)return{err:'הכתובת נמצאה, אבל חסר בסוף המפתח: ?k= ומספר ארוך'};
  return{url:`https://script.google.com/${m[1]}/exec?k=${k[1]}`}}
 const carLink=()=>{try{return localStorage.getItem(CARKEY)||''}catch(e){return''}};
-function openCar(){const u=carLink();$('#carReady').hidden=!u;$('#carSetup').hidden=!!u;if(u)$('#carOpen').href=u;else{$('#carUrl').value='';$('#carErr').textContent=''}}
+/* the car screen lives in app/car.js; it is loaded the first time the car screen opens */
+let carJs=null,carMounted='';
+const loadCarJs=()=>carJs||(carJs=new Promise((res,rej)=>{const s=document.createElement('script');s.src='app/car.js?b='+encodeURIComponent(BUILD);s.onload=res;s.onerror=()=>{carJs=null;rej(new Error('load'))};document.head.appendChild(s)}));
+async function openCar(){const u=carLink();$('#carSetup').hidden=!!u;$('#carHost').hidden=!u;$('#carLoadErr').hidden=true;
+ if(!u){$('#carUrl').value='';$('#carErr').textContent='';return}
+ if(carMounted===u)return;
+ try{await loadCarJs()}catch(e){$('#carLoadErr').textContent='מסך הרכב לא נטען. בדקו את החיבור לאינטרנט ונסו שוב.';$('#carLoadErr').hidden=false;return}
+ const m=u.match(/^(.*\/exec)\?k=(.+)$/);carMounted=u;window.SignitCar.mount($('#carHost'),{url:m[1],k:m[2]})}
 $('#carSave').onclick=()=>{const r=carParse($('#carUrl').value);if(r.err){$('#carErr').textContent=r.err;return}try{localStorage.setItem(CARKEY,r.url)}catch(e){}openCar();toast('הקישור נשמר')};
 $('#carReset').onclick=()=>{try{localStorage.removeItem(CARKEY)}catch(e){}loadSettings();go('car')};
 
