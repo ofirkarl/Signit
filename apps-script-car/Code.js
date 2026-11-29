@@ -52,8 +52,30 @@ const API = {
   uploadPhoto: uploadPhoto, sharePhotos: sharePhotos, uploadAsset: uploadAsset,
   listContracts: listContracts, deleteContract: deleteContract,
   getSign: getSign, listPhotos: listPhotos, getImage: getImage, submitSign: submitSign,
-  listCustomers: listCustomers, deleteCustomer: deleteCustomer
+  listCustomers: listCustomers, deleteCustomer: deleteCustomer,
+  getPdf: getPdf, markWaSent: markWaSent
 };
+
+/* ---------- שליחת ה-PDF בוואטסאפ מהטלפון של הבעלים ---------- */
+function getPdf(k, id) {
+  checkKey_(k);
+  const rec = loadRec_(id).rec;
+  if (!rec.pdfId) throw new Error('ההסכם עוד לא נחתם');
+  const b = DriveApp.getFileById(rec.pdfId).getBlob();
+  return { name: b.getName(), dataUrl: 'data:application/pdf;base64,' + Utilities.base64Encode(b.getBytes()) };
+}
+function markWaSent(k, id) {
+  checkKey_(k);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const x = loadRec_(id);
+    x.rec.waSent = true;
+    x.rec.waSentAt = new Date().toISOString();
+    writeJson_(x.f.data, 'c_' + id + '.json', x.rec);
+  } finally { lock.releaseLock(); }
+  return listContracts(k);
+}
 
 /* ---------- מאגר לקוחות (חברות ההפקה) ----------
    customers.json בתיקיית נתוני המערכת. מזהה לקוח: ח.פ (ספרות בלבד), ואם אין ח.פ, השם. */
@@ -104,6 +126,45 @@ function ping(k) {
 }
 
 function appUrl_() { return ScriptApp.getService().getUrl(); }
+
+/* ---------- קישורים למסך החתימה ב-Signit ---------- */
+const SIGNIT_URL = 'https://ofirkarl.github.io/Signit/';
+function depId_(c) {                                  // מזהה הפריסה: מה-Signit של החותם (c), ואם אין, מכתובת השירות
+  if (c && /^[\w-]+$/.test(String(c))) return String(c);
+  const m = String(appUrl_() || '').match(/\/macros\/s\/([\w-]+)\/exec/);
+  return m ? m[1] : '';
+}
+/* קישור החתימה של הסכם. אם אין מזהה פריסה (למשל בהרצה מ-/dev), נשאר הקישור הישן. */
+function signUrl_(rec, c) {
+  const d = depId_(c);
+  return d ? SIGNIT_URL + '?c=' + d + '&id=' + rec.id + '&t=' + rec.token : appUrl_() + '?id=' + rec.id + '&t=' + rec.token;
+}
+function html_(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]); }
+
+/* עד max תמונות רכב של ההסכם, במרווחים שווים מתוך הסדרה, בגודל כולל של עד maxBytes */
+function emailPhotos_(rec, max, maxBytes) {
+  try {
+    if (!rec.folderId) return [];
+    const it = DriveApp.getFolderById(rec.folderId).getFoldersByName('תמונות הרכב');
+    if (!it.hasNext()) return [];
+    const files = [];
+    const fi = it.next().getFiles();
+    while (fi.hasNext()) files.push(fi.next());
+    files.sort((a, b) => a.getName() < b.getName() ? -1 : 1);
+    const n = files.length, k = Math.min(max, n), pick = [];
+    for (let i = 0; i < k; i++) {
+      const idx = k === 1 ? 0 : Math.round(i * (n - 1) / (k - 1));
+      if (pick.indexOf(idx) < 0) pick.push(idx);
+    }
+    const out = [];
+    let total = 0;
+    pick.forEach(idx => {
+      const b = files[idx].getBlob(), size = b.getBytes().length;
+      if (total + size <= maxBytes) { out.push(b); total += size; }
+    });
+    return out;
+  } catch (err) { return []; }
+}
 
 function checkKey_(k) {
   if (!k || k !== PROPS.getProperty('OWNER_KEY')) throw new Error('אין הרשאה');
@@ -197,7 +258,7 @@ function createContract(k, rec, photos) {
     customers = upsertCustomer_({ to: rec.f.to, hp: rec.f.hp, phone: rec.f.phone });
   } catch (err) {
   } finally { try { lock.releaseLock(); } catch (err) {} }
-  return { id: rec.id, url: appUrl_() + '?id=' + rec.id + '&t=' + rec.token, customers: customers };
+  return { id: rec.id, url: signUrl_(rec), customers: customers };
 }
 
 /* תיקייה לכל השכרה: הסכם חתום, רישיון ותמונות הרכב */
@@ -300,7 +361,8 @@ function listContracts(k) {
         status: r.status, createdAt: r.createdAt, signedAt: r.signedAt || '',
         signer: r.signer ? r.signer.name : '', pdfUrl: r.pdfUrl || '',
         photoCount: r.photoCount || 0, folderUrl: r.folderId ? 'https://drive.google.com/drive/folders/' + r.folderId : '',
-        url: appUrl_() + '?id=' + r.id + '&t=' + r.token
+        url: signUrl_(r),
+        deliver: r.signer ? (r.signer.deliver || '') : '', waPhone: r.signer ? (r.signer.waPhone || '') : '', waSent: !!r.waSent
       });
     } catch (err) {}
   }
@@ -357,29 +419,46 @@ function submitSign(id, t, payload) {
 
     rec.status = 'signed';
     rec.signedAt = new Date().toISOString();
-    rec.signer = { name: payload.name, idnum: payload.idnum, email: payload.email || '', ua: payload.ua || '' };
+    // איך הלקוח ביקש לקבל את ההסכם החתום: 'email' או 'whatsapp' (מסך החתימה ב-Signit). מהממשק הישן אין בחירה.
+    const deliver = payload.deliver === 'whatsapp' ? 'whatsapp' : payload.deliver === 'email' ? 'email' : '';
+    const waPhone = deliver === 'whatsapp' ? String(payload.waPhone || '').slice(0, 30) : '';
+    rec.signer = { name: payload.name, idnum: payload.idnum, email: payload.email || '', ua: payload.ua || '', deliver: deliver, waPhone: waPhone };
     rec.pdfId = file.getId();
     rec.pdfUrl = file.getUrl();
+    if (deliver === 'whatsapp') rec.waSent = false;
     writeJson_(x.f.data, 'c_' + rec.id + '.json', rec);
     try {                                             // פרטי החותם נשמרים אצל הלקוח (כבר בתוך הנעילה)
-      upsertCustomer_({ to: rec.f.to, hp: rec.f.hp, signer: { name: payload.name, idnum: payload.idnum, email: payload.email || '' } });
+      upsertCustomer_({ to: rec.f.to, hp: rec.f.hp, signer: { name: payload.name, idnum: payload.idnum, email: payload.email || '', waPhone: waPhone } });
     } catch (err) {}
 
+    const link = signUrl_(rec, payload.c);            // אותו קישור מציג אחרי החתימה את ההסכם החתום ואת תמונות הרכב
+    const hasPhotos = (rec.photoCount || 0) > 0;
+    const photoLink = hasPhotos ? '<br><a href="' + html_(link) + '">צפייה בכל תמונות הרכב (' + rec.photoCount + ')</a>' : '';
+    const howTxt = deliver === 'email' ? 'הלקוח ביקש לקבל את ההסכם במייל: ' + html_(payload.email) + ' (נשלח אליו אוטומטית).'
+      : deliver === 'whatsapp' ? '<b>הלקוח ביקש לקבל את ההסכם בוואטסאפ: ' + html_(waPhone) + '.</b> שלח לו את ה-PDF מ-Signit: הסכמי רכב ← הסכמים ← "שליחת ה-PDF בוואטסאפ".'
+      : (payload.email ? 'עותק נשלח ללקוח למייל ' + html_(payload.email) + '.' : 'הלקוח לא ביקש עותק.');
+
     const to = s.email || Session.getEffectiveUser().getEmail();
-    const subj = 'הסכם רכב חתום – ' + rec.f.to + ' – ' + (rec.f.fromTxt || '');
+    const subj = (deliver === 'whatsapp' ? 'לשליחה בוואטסאפ: ' : '') + 'הסכם רכב חתום – ' + rec.f.to + ' – ' + (rec.f.fromTxt || '');
     MailApp.sendEmail({
       to: to,
       subject: subj,
-      htmlBody: '<div dir="rtl">ההסכם נחתם על ידי <b>' + payload.name + '</b> (ת.ז ' + payload.idnum + ').<br>' +
-        'נשמר ב-Drive: <a href="' + file.getUrl() + '">' + file.getName() + '</a></div>',
+      htmlBody: '<div dir="rtl">ההסכם נחתם על ידי <b>' + html_(payload.name) + '</b> (ת.ז ' + html_(payload.idnum) + ').<br>' +
+        howTxt + '<br>' +
+        'נשמר ב-Drive: <a href="' + file.getUrl() + '">' + html_(file.getName()) + '</a>' + photoLink + '</div>',
       attachments: [file.getBlob()]
     });
     if (payload.email) {
+      // ללקוח: ה-PDF, עד 6 תמונות רכב (במרווחים שווים, עד כ-18MB יחד עם ה-PDF) וקישור לכל התמונות
+      const pdfBlob = file.getBlob();
+      const photos = hasPhotos ? emailPhotos_(rec, 6, 18 * 1024 * 1024 - pdfBlob.getBytes().length) : [];
       MailApp.sendEmail({
         to: payload.email,
         subject: 'עותק חתום – הסכם השאלת רכב מצלמה',
-        htmlBody: '<div dir="rtl">שלום ' + payload.name + ',<br>מצורף עותק של ההסכם החתום.<br>תודה, ' + (s.ownerName || '') + '</div>',
-        attachments: [file.getBlob()]
+        htmlBody: '<div dir="rtl">שלום ' + html_(payload.name) + ',<br>מצורף עותק של ההסכם החתום' +
+          (photos.length ? ', ו-' + photos.length + ' תמונות של מצב הרכב לפני ההשכרה' : '') + '.' + photoLink +
+          '<br>תודה, ' + html_(s.ownerName || '') + '</div>',
+        attachments: [pdfBlob].concat(photos)
       });
     }
     return { ok: true };

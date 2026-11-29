@@ -141,6 +141,11 @@ async function compress(file,max=1600,q=.8){
   finally{try{if(src&&src.close)src.close()}catch(e){}if(url)URL.revokeObjectURL(url)}
 }
 const need=d=>{if(!d)throw new Error('לא ניתן לקרוא את התמונה');return d};
+/* קישור החתימה תמיד מוביל למסך החתימה ב-Signit, לפי הפריסה שהבעלים מחובר אליה (BOOT.url) */
+const SIGNIT='https://ofirkarl.github.io/Signit/';
+function depOf(u){const m=String(u||'').match(/\/macros\/s\/([\w-]+)\/exec/);return m?m[1]:''}
+function signitLink(u){const id=(String(u||'').match(/[?&]id=([^&#]+)/)||[])[1],t=(String(u||'').match(/[?&]t=([^&#]+)/)||[])[1],d=depOf(BOOT.url);
+  return id&&t&&d?SIGNIT+'?c='+d+'&id='+id+'&t='+t:u}
 function waLink(phone,text){
   let p=String(phone||'').replace(/\D/g,'');
   if(p.startsWith('0'))p='972'+p.slice(1);
@@ -491,18 +496,18 @@ async function createNow(){
   const rec=buildRec();const photos=n.photos.slice();delete rec.ownerSig;delete rec.photoCount;
   busy('יוצר קישור…');
   try{
-    const r=await run('createContract',BOOT.k,rec,[]);
+    const r=await run('createContract',BOOT.k,rec,[]);const url=signitLink(r.url);
     if(r.customers)OW.customers=r.customers;
     await uploadPhotos(r.id,photos);busy(false);
-    const s=OW.settings;const msg=fill(s.waText||DEFAULT_SETTINGS.waText,{'קישור':r.url,'שם':s.ownerName||''});
+    const s=OW.settings;const msg=fill(s.waText||DEFAULT_SETTINGS.waText,{'קישור':url,'שם':s.ownerName||''});
     const md=$('#modal');
     md.innerHTML=`<div class="wrap center"><div class="big-ok">✓</div><h1>הקישור מוכן</h1><p class="sub">הסכם ל${esc(n.to)} · ${esc(rec.f.fromTxt)}</p>
       <a class="btn wa" href="${waLink(n.phone,msg)}" target="_blank" rel="noopener">שליחה בוואטסאפ</a>
       <div style="height:10px"></div><button class="btn ghost" id="copyL" style="width:100%">העתקת הקישור</button>
-      <p class="linkbox" style="margin-top:12px">${esc(r.url)}</p>
+      <p class="linkbox" style="margin-top:12px">${esc(url)}</p>
       <button class="btn main" id="doneM" style="margin-top:14px">סיום</button></div>`;
     md.style.display='block';
-    $('#copyL').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(r.url);toast('הקישור הועתק')};
+    $('#copyL').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(url);toast('הקישור הועתק')};
     $('#doneM').onclick=async()=>{md.style.display='none';NEW=null;OW.tab='list';OW.contracts=await run('listContracts',BOOT.k);ownerRender()};
   }catch(e){busy(false);toast('שגיאה: '+e.message)}
 }
@@ -556,22 +561,55 @@ function renderList(){
       <div style="font-weight:800">${esc(x.to)}</div>
       <div class="sub">${x.type==='monthly'?'חודשי':'יומי'} · ${esc(dmyShort(x.from))}${x.until&&x.until!==x.from?' – '+esc(dmyShort(x.until)):''}</div>
       ${x.status==='signed'?`<div class="sub">נחתם ע"י ${esc(x.signer)} · ${new Date(x.signedAt).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}</div>`:''}
+      ${x.status==='signed'&&x.deliver==='whatsapp'?`<div class="sub" style="color:${x.waSent?'var(--ok)':'#8A6500'};font-weight:700">${x.waSent?'ההסכם נשלח ללקוח בוואטסאפ':'הלקוח ביקש לקבל את ההסכם בוואטסאפ: '+esc(x.waPhone)}</div>`:''}
       <div class="acts">
         <button class="btn ghost small" data-ph="${x.id}">תמונות${x.photoCount?` (${x.photoCount})`:''}</button>
-        ${x.status==='signed'?`<a class="btn ghost small" href="${x.pdfUrl}" target="_blank">פתיחת PDF</a>
-         <a class="btn ghost small" href="${waLink(x.phone,`פרטי רכב המצלמה (רישיון רכב, קוד אימובילייזר ועוד):\n${x.url}\nתודה, ${OW.settings.ownerName||''}`)}" target="_blank">שליחת דף מידע</a>`:
-        `<a class="btn ghost small" href="${waLink(x.phone,fill(OW.settings.waText||DEFAULT_SETTINGS.waText,{'קישור':x.url,'שם':OW.settings.ownerName||''}))}" target="_blank">שליחה שוב</a>
-         <button class="btn ghost small" data-copy="${esc(x.url)}">העתקת קישור</button>
+        ${x.status==='signed'?`${x.deliver==='whatsapp'?`<button class="btn ${x.waSent?'ghost':'wa'} small" data-wa="${x.id}" style="width:auto">${x.waSent?'שליחה שוב בוואטסאפ':'שליחת ה־PDF בוואטסאפ'}</button>`:''}
+         <a class="btn ghost small" href="${x.pdfUrl}" target="_blank">פתיחת PDF</a>
+         <a class="btn ghost small" href="${waLink(x.phone,`פרטי רכב המצלמה (רישיון רכב, קוד אימובילייזר ועוד):\n${signitLink(x.url)}\nתודה, ${OW.settings.ownerName||''}`)}" target="_blank">שליחת דף מידע</a>`:
+        `<a class="btn ghost small" href="${waLink(x.phone,fill(OW.settings.waText||DEFAULT_SETTINGS.waText,{'קישור':signitLink(x.url),'שם':OW.settings.ownerName||''}))}" target="_blank">שליחה שוב</a>
+         <button class="btn ghost small" data-copy="${esc(signitLink(x.url))}">העתקת קישור</button>
          <button class="btn ghost small" data-del="${x.id}">ביטול</button>`}
       </div></div>
-      <span class="pill ${x.status==='signed'?'done':'wait'}">${x.status==='signed'?'נחתם':'ממתין'}</span>
+      <span class="pill ${x.status==='signed'&&!(x.deliver==='whatsapp'&&!x.waSent)?'done':'wait'}">${x.status!=='signed'?'ממתין':x.deliver==='whatsapp'&&!x.waSent?'לשליחה':'נחתם'}</span>
     </div>`).join(''):'<p class="center sub">עוד אין הסכמים. ההסכם הראשון יופיע כאן.</p>'}</div>
     <button class="btn ghost small" id="refresh">רענון</button>
     ${OW.folderUrl?`<a class="btn ghost small" href="${OW.folderUrl}" target="_blank">תיקיית ההסכמים ב-Drive</a>`:''}`);
   ROOT.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(b.dataset.copy);toast('הקישור הועתק')});
   ROOT.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('לבטל את ההסכם? הקישור שנשלח יפסיק לעבוד.'))return;busy();OW.contracts=await run('deleteContract',BOOT.k,b.dataset.del);busy(false);renderList()});
   $('#refresh').onclick=async()=>{busy();OW.contracts=await run('listContracts',BOOT.k);busy(false);renderList()};
+  ROOT.querySelectorAll('[data-wa]').forEach(b=>b.onclick=()=>sendPdfWa(OW.contracts.find(c=>c.id===b.dataset.wa)));
   ROOT.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>photosModal(OW.contracts.find(c=>c.id===b.dataset.ph)));
+}
+
+/* הלקוח ביקש את ההסכם בוואטסאפ: מורידים את ה-PDF, ואז (לחיצה שנייה, כי הטלפון פותח שיתוף רק מלחיצה ישירה)
+   פותחים את תפריט השיתוף עם הקובץ, ובוחרים בוואטסאפ את הלקוח. */
+async function sendPdfWa(x){
+  if(!x)return;
+  busy('מכין את ה־PDF…');
+  let file,dataUrl;
+  try{const r=await run('getPdf',BOOT.k,x.id);dataUrl=r.dataUrl;const blob=await (await fetch(dataUrl)).blob();
+    file=new File([blob],(r.name||'הסכם רכב חתום.pdf').replace(/[\\/:*?"<>|]/g,' '),{type:'application/pdf'});busy(false)}
+  catch(e){busy(false);toast('שגיאה: '+e.message);return}
+  const canFiles=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+  const text=`שלום ${x.signer||''}, מצורף ההסכם החתום להשאלת רכב המצלמה. תודה, ${OW.settings.ownerName||''}`;
+  const md=$('#modal');
+  md.innerHTML=`<div class="wrap center"><h1 style="margin-top:30px">ההסכם מוכן לשליחה</h1>
+    <p class="sub">ל${esc(x.signer||x.to)} · וואטסאפ ${esc(x.waPhone||'')}</p>
+    ${canFiles?`<button class="btn wa" id="waShare">שליחה בוואטסאפ</button>
+      <p class="hint">בתפריט שנפתח בוחרים וואטסאפ, ואז את ${esc(x.signer||'הלקוח')}${x.waPhone?' ('+esc(x.waPhone)+')':''}.</p>`:
+     `<a class="btn main" id="waDl" download="${esc(file.name)}" href="${dataUrl}">הורדת ה־PDF</a>
+      <a class="btn wa" style="margin-top:10px" href="${waLink(x.waPhone,text)}" target="_blank" rel="noopener">פתיחת הצ'אט בוואטסאפ</a>
+      <p class="hint">המכשיר הזה לא יודע לשתף קובץ ישירות. מורידים את ה־PDF ומצרפים אותו בצ'אט.</p>`}
+    <button class="btn ghost" id="waDone" style="margin-top:14px;width:100%">${x.waSent?'סגירה':'שלחתי, לסמן כנשלח'}</button>
+    <button class="btn ghost small" id="waClose" style="margin-top:8px">ביטול</button></div>`;
+  md.style.display='block';md.scrollTop=0;
+  const markSent=async()=>{if(x.waSent)return;try{OW.contracts=await run('markWaSent',BOOT.k,x.id);toast('סומן כנשלח')}catch(e){toast('שגיאה בסימון: '+e.message)}};
+  if($('#waShare'))$('#waShare').onclick=async()=>{
+    try{await navigator.share({files:[file],text});md.style.display='none';await markSent();renderList()}
+    catch(e){if(!(e&&e.name==='AbortError'))toast('השיתוף לא נפתח: '+(e&&e.message||e))}};
+  $('#waDone').onclick=async()=>{md.style.display='none';await markSent();renderList()};
+  $('#waClose').onclick=()=>{md.style.display='none'};
 }
 
 function renderSettings(){
@@ -778,7 +816,7 @@ async function signStart(){
       const pagesS=await renderDoc(SG,{signerSig:pad.data(),signer:{name,idnum,when},license:lic});
       const pdf=makePdf(pagesS);
       busy('שולח…');
-      await run('submitSign',BOOT.id,BOOT.t,{name,idnum,email,deliver:dlv==='mail'?'email':'whatsapp',waPhone,pdf,license:lic,ua:navigator.userAgent});
+      await run('submitSign',BOOT.id,BOOT.t,{c:depOf(BOOT.url),name,idnum,email,deliver:dlv==='mail'?'email':'whatsapp',waPhone,pdf,license:lic,ua:navigator.userAgent});
       try{const fresh=await run('getSign',BOOT.id,BOOT.t);SG.info=fresh.info}catch(e){}
       busy(false);SG._pdf=pdf;SG._dlv={how:dlv,to:dc.v};signedScreen(false);
     }catch(e){busy(false);toast('שגיאה: '+e.message)}
