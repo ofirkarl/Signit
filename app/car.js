@@ -10,6 +10,17 @@ const CAR_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAj8AAALiBAMAAADEI
 
 /* mount(host, {url, k}): shows the owner screens inside host. Calling it again (new link) reloads. */
 function mount(host, cfg) {
+  attach(host);
+  BOOT = { mode: 'owner', k: cfg.k, url: cfg.url };
+  ownerStart();
+}
+/* sign(host, {url, id, t}): shows the signing screen for one agreement (the customer's link). */
+function sign(host, cfg) {
+  attach(host);
+  BOOT = { mode: 'sign', id: cfg.id, t: cfg.t, url: cfg.url };
+  signStart();
+}
+function attach(host) {
   if (!ROOT) {
     ROOT = host.attachShadow({ mode: 'open' });
     ROOT.innerHTML = '<link rel="stylesheet" href="app/car.css">' +
@@ -17,8 +28,6 @@ function mount(host, cfg) {
       '<div class="overlay" id="busy"><div id="busyTxt">רגע…</div></div><div class="modal" id="modal"></div>' +
       '<img id="carImg" class="hidden" alt="" src="' + CAR_IMG + '">';
   }
-  BOOT = { mode: 'owner', k: cfg.k, url: cfg.url };
-  ownerStart();
 }
 
 /* ======================= copied UI code ======================= */
@@ -686,7 +695,7 @@ async function signStart(){
   <div class="wrap">
     <p class="hint" style="margin-top:14px">לפני החתימה אפשר לראות את מצב הרכב: תמונות מכל הכיוונים ותמונות תקריב של הפגמים הקיימים. אחר כך קוראים את ההסכם וחותמים בתחתית העמוד.</p>
     <div class="card"><h2>מצב הרכב לפני ההשכרה</h2>
-      ${SG.photoCount?`<button class="btn main" id="openG">צפייה בתמונות הרכב (${SG.photoCount})</button><div style="height:12px"></div>`:''}
+      ${SG.photoCount?`<button class="btn main" id="openG">צפייה בתמונות הרכב (${SG.photoCount})</button><div style="height:12px"></div>`:'<p class="hint" style="margin:0 0 12px">לא צורפו תמונות רכב להסכם הזה.</p>'}
       <div class="diag" id="sdiag"><img src="${$('#carImg').src}" alt="שרטוט הרכב">${(SG.damages||[]).map((d,i)=>`<div class="mark${d.photoId?' ph':''}" data-dm="${i}" style="left:${d.x*100}%;top:${d.y*100}%">${i+1}</div>`).join('')}</div>
       ${(SG.damages||[]).length?`<p class="hint">${(SG.damages||[]).some(d=>d.photoId)?'לחיצה על נקודה מלאה פותחת תמונת תקריב של הפגם.':'הנקודות מסמנות פגמים קיימים ברכב.'}</p>`:'<p class="hint">לא סומנו פגמים.</p>'}
     </div>
@@ -694,7 +703,13 @@ async function signStart(){
     <div class="card"><h2>פרטי החותם</h2>
       <label class="f"><span>שם מלא</span><input id="sn" autocomplete="name"></label>
       <label class="f"><span>תעודת זהות</span><input id="si" class="ltr" inputmode="numeric"></label>
-      <label class="f"><span>מייל לקבלת עותק חתום (לא חובה)</span><input id="se" class="ltr" type="email" inputmode="email"></label>
+    </div>
+    <div class="card"><h2>איך לשלוח לך את ההסכם החתום?</h2>
+      <div class="seg" id="dlv"><button type="button" data-dlv="mail">מייל</button><button type="button" data-dlv="wa">וואטסאפ</button></div>
+      <label class="f hidden" id="dlvMail"><span>כתובת המייל</span><input id="se" class="ltr" type="email" inputmode="email" autocomplete="email"></label>
+      <label class="f hidden" id="dlvWa"><span>מספר הוואטסאפ</span><input id="sw" class="ltr" type="tel" inputmode="tel" autocomplete="tel" value="${esc(SG.f&&SG.f.phone||'')}"></label>
+      <p class="hint" id="dlvErr" style="color:var(--red);margin:0"></p>
+      <p class="hint" id="dlvHint" style="margin:0">ההסכם החתום יישלח אליך כקובץ PDF.</p>
     </div>
     <div class="card"><h2>רישיון נהיגה</h2>
       <p class="hint" style="margin-top:0">צלמו את הרישיון של הנהג, מלפנים ומאחור.</p>
@@ -717,10 +732,25 @@ async function signStart(){
   const drawLic=()=>{$('#licThumbs').innerHTML=lic.map((p,i)=>`<div><img src="${p}"><button class="x" data-l="${i}">×</button></div>`).join('');ROOT.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{lic.splice(+b.dataset.l,1);drawLic()})};
   $('#licIn').onchange=async e=>{busy('מכין תמונה…');let bad=0;try{for(const f of e.target.files){const d=await compress(f,1600,.8);if(d)lic.push(d);else bad++}}finally{e.target.value='';busy(false);drawLic()}if(bad)toast('התמונה לא נטענה. נסו לצלם שוב')};
   const pad=sigPad($('#pad'));$('#clr').onclick=()=>pad.clear();
+  /* איך לקבל את ההסכם החתום: חובה לבחור מייל או וואטסאפ ולמלא פרטים תקינים */
+  let dlv='';
+  const dlvCheck=()=>{const v=dlv==='mail'?$('#se').value.trim():dlv==='wa'?$('#sw').value.trim():'';
+    const err=!dlv?'צריך לבחור איך לשלוח לך את ההסכם החתום':
+      dlv==='mail'?(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)?'':'כתובת המייל לא תקינה. למשל: name@gmail.com'):
+      (/^\+?[\d\s-]{9,16}$/.test(v)&&v.replace(/\D/g,'').length>=9?'':'מספר הוואטסאפ לא תקין. למשל: 050-1234567');
+    return {err,v}};
+  ROOT.querySelectorAll('[data-dlv]').forEach(b=>b.onclick=()=>{dlv=b.dataset.dlv;
+    ROOT.querySelectorAll('[data-dlv]').forEach(x=>x.classList.toggle('on',x===b));
+    $('#dlvMail').classList.toggle('hidden',dlv!=='mail');$('#dlvWa').classList.toggle('hidden',dlv!=='wa');$('#dlvErr').textContent='';
+    $('#dlvHint').textContent=dlv==='mail'?'ההסכם החתום יישלח למייל הזה מיד אחרי החתימה.':'בעל הרכב ישלח לך את ההסכם החתום בוואטסאפ.';
+    (dlv==='mail'?$('#se'):$('#sw')).focus()});
+  ['#se','#sw'].forEach(s=>{const e=$(s);e.onblur=()=>{if(e.value.trim())$('#dlvErr').textContent=dlvCheck().err};e.oninput=()=>{$('#dlvErr').textContent=''}});
   $('#send').onclick=async()=>{
-    const name=$('#sn').value.trim(), idnum=$('#si').value.trim(), email=$('#se').value.trim();
+    const name=$('#sn').value.trim(), idnum=$('#si').value.trim();
     if(!name){toast('חסר שם מלא');return}
     if(!idnum){toast('חסרה תעודת זהות');return}
+    const dc=dlvCheck();if(dc.err){$('#dlvErr').textContent=dc.err;toast(dc.err);$('#dlv').scrollIntoView({block:'center'});return}
+    const email=dlv==='mail'?dc.v:'', waPhone=dlv==='wa'?dc.v:'';
     if(pad.isEmpty()){toast('חסרה חתימה');return}
     if(!$('#agree').checked){toast('צריך לאשר את תנאי ההסכם');return}
     busy('מכין את ההסכם החתום…');
@@ -729,9 +759,9 @@ async function signStart(){
       const pagesS=await renderDoc(SG,{signerSig:pad.data(),signer:{name,idnum,when},license:lic});
       const pdf=makePdf(pagesS);
       busy('שולח…');
-      await run('submitSign',BOOT.id,BOOT.t,{name,idnum,email,pdf,license:lic,ua:navigator.userAgent});
+      await run('submitSign',BOOT.id,BOOT.t,{name,idnum,email,deliver:dlv==='mail'?'email':'whatsapp',waPhone,pdf,license:lic,ua:navigator.userAgent});
       try{const fresh=await run('getSign',BOOT.id,BOOT.t);SG.info=fresh.info}catch(e){}
-      busy(false);SG._pdf=pdf;signedScreen(false);
+      busy(false);SG._pdf=pdf;SG._dlv={how:dlv,to:dc.v};signedScreen(false);
     }catch(e){busy(false);toast('שגיאה: '+e.message)}
   };
 }
@@ -740,14 +770,22 @@ function signedScreen(already){
   const info=(SG.info||[]).filter(i=>i.title||i.text||i.photo);
   $('#app').innerHTML=`<div class="wrap">
     <div class="center"><div class="big-ok">✓</div><h1>${already?'ההסכם נחתם':'ההסכם נחתם ונשלח'}</h1>
-    <p class="sub">${already?'':'עותק חתום נשלח ל'+esc(SG.ownerName||'בעל הרכב')+'. תודה!'}</p>
-    ${SG._pdf?`<a class="btn ghost" download="הסכם רכב חתום.pdf" href="${SG._pdf}" style="margin-top:6px">הורדת עותק</a>`:''}</div>
+    <p class="sub">${already?'':(SG._dlv&&SG._dlv.how==='mail'?'עותק חתום נשלח למייל '+esc(SG._dlv.to)+'.':
+      SG._dlv&&SG._dlv.how==='wa'?esc(SG.ownerName||'בעל הרכב')+' ישלח לך את ההסכם החתום בוואטסאפ.':'')+(already?'':' תודה!')}</p>
+    ${SG._pdf?`<button class="btn main" id="sharePdf" style="margin-top:6px">שמירה / שיתוף של ה־PDF</button>
+      <a class="btn ghost" download="הסכם רכב חתום.pdf" href="${SG._pdf}" style="margin-top:8px;width:100%">הורדת עותק</a>`:''}</div>
     ${info.length?`<div class="card" style="margin-top:20px"><h2>מידע לשימוש ברכב</h2>${info.map((it,i)=>`<div class="info-item">${it.title?`<h3>${esc(it.title)}</h3>`:''}${it.text?`<div class="val">${esc(it.text)}</div>`:''}${it.photo?`<img src="${it.photo}" data-ii="${i}" alt="${esc(it.title||'')}">`:''}</div>`).join('')}
       <p class="hint">אפשר לחזור לדף הזה בכל זמן דרך אותו קישור.</p></div>`:''}
     ${SG.photoCount?`<button class="btn ghost" id="openG2" style="width:100%;margin-top:4px">תמונות הרכב לפני ההשכרה</button>`:''}
   </div>`;
   ROOT.querySelectorAll('[data-ii]').forEach(el=>el.onclick=()=>viewer([{src:el.src,caption:info[+el.dataset.ii].title}],0));
   if($('#openG2'))$('#openG2').onclick=gallery;
+  if($('#sharePdf'))$('#sharePdf').onclick=async()=>{
+    try{const blob=await (await fetch(SG._pdf)).blob();const file=new File([blob],'הסכם רכב חתום.pdf',{type:'application/pdf'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'הסכם רכב חתום'});return}
+    }catch(e){if(e&&e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=SG._pdf;a.download='הסכם רכב חתום.pdf';ROOT.appendChild(a);a.click();a.remove();toast('הקובץ נשמר בהורדות');
+  };
 }
 
 // ================= הפעלה =================
@@ -767,5 +805,5 @@ function boot(){
 }
 /* ===================== end of copied UI code ===================== */
 
-window.SignitCar = { mount: mount };
+window.SignitCar = { mount: mount, sign: sign };
 })();

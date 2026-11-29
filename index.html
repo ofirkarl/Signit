@@ -211,6 +211,7 @@ select.chip{padding:0 8px}
 /* car: the car screen has its own sticky header, so ours scrolls away */
 #v-car{padding-bottom:0}
 #v-car>.bar{position:static}
+body.carsign #v-car>.bar{display:none}
 .center{text-align:center;padding:40px 20px}
 .center h1{font-size:28px;line-height:1.15;margin:0 0 8px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -382,7 +383,7 @@ select.chip{padding:0 8px}
 
 <script>
 {
-const BUILD='2026-11-30 00:53';
+const BUILD='2026-11-30 01:13';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -408,6 +409,8 @@ const DEF_ABOUT='אני פוקוס פולר בתעשיית הקולנוע והט
 
 const Q=new URLSearchParams(location.search);
 const MODE=Q.get('d')&&Q.get('t')&&Q.get('s')?'signer':'owner';
+/* car agreement signer: ?c=<car deployment id>&id=<agreement id>&t=<token>. Shows only the car signing screen. */
+const CARSIGN=!!(MODE==='owner'&&/^[\w-]+$/.test(Q.get('c')||'')&&Q.get('id')&&Q.get('t'));
 const S={bytes:null,name:'',pdf:null,pages:[],fields:[],tool:null,undo:[],text:'',note:'',
  profile:LS.get('pf.profile',{}),sig:MODE==='owner'?LS.get('pf.sig',null):null,ini:MODE==='owner'?LS.get('pf.ini',null):null,
  summary:null,chat:[],imgs:null,srv:LS.get('sd.server',null),hasApi:false,sendLink:''};
@@ -490,7 +493,11 @@ const carLink=()=>{try{return localStorage.getItem(CARKEY)||''}catch(e){return''
 /* the car screen lives in app/car.js; it is loaded the first time the car screen opens */
 let carJs=null,carMounted='';
 const loadCarJs=()=>carJs||(carJs=new Promise((res,rej)=>{const s=document.createElement('script');s.src='app/car.js?b='+encodeURIComponent(BUILD);s.onload=res;s.onerror=()=>{carJs=null;rej(new Error('load'))};document.head.appendChild(s)}));
-async function openCar(){const u=carLink();$('#carSetup').hidden=!!u;$('#carHost').hidden=!u;$('#carLoadErr').hidden=true;
+async function openCar(){
+ if(CARSIGN){$('#carSetup').hidden=true;$('#carHost').hidden=false;$('#carLoadErr').hidden=true;if(carMounted)return;
+  try{await loadCarJs()}catch(e){$('#carLoadErr').textContent='ההסכם לא נטען. בדקו את החיבור לאינטרנט ונסו שוב.';$('#carLoadErr').hidden=false;return}
+  carMounted='sign';window.SignitCar.sign($('#carHost'),{url:`https://script.google.com/macros/s/${Q.get('c')}/exec`,id:Q.get('id'),t:Q.get('t')});return}
+ const u=carLink();$('#carSetup').hidden=!!u;$('#carHost').hidden=!u;$('#carLoadErr').hidden=true;
  if(!u){$('#carUrl').value='';$('#carErr').textContent='';return}
  if(carMounted===u)return;
  try{await loadCarJs()}catch(e){$('#carLoadErr').textContent='מסך הרכב לא נטען. בדקו את החיבור לאינטרנט ונסו שוב.';$('#carLoadErr').hidden=false;return}
@@ -1043,6 +1050,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdat
 /* ================= start ================= */
 renderSig();
 if(MODE==='signer'){history.replaceState({v:'msg'},'');startSigner()}
+else if(CARSIGN){document.body.classList.add('carsign');history.replaceState({v:'car'},'');show('car')}
 else{
  const start=(location.hash||'').replace('#','');history.replaceState({v:'home'},'',location.pathname);show('home');
  if(['car','docs','settings'].includes(start))go(start);
