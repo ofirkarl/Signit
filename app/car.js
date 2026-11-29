@@ -109,6 +109,15 @@ function resolveClauses(rec){
   return cl.map(c=>fill(c,map));
 }
 function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src})}
+/* HEIC (ברירת המחדל במצלמות רבות) - כרום באנדרואיד לא יודע לקרוא אותו. במקרה כזה טוענים פעם אחת ממיר (heic-to, גרסה נעולה),
+   שמפענח את התמונה ב-worker ברקע. */
+const HEIC_LIB='https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js';
+const HEIC_SRI='sha384-f0j56i/85T2+bZ9Y5sSaw7lvxHImEr3LuncAm2tNkfvJdhfcNBPj7ES//QWvXCYC';
+const isHeicFile=f=>/hei[cf]/i.test(f.type||'')||/\.(heic|heif)$/i.test(f.name||'');
+let heicLib=null;
+const loadHeicLib=()=>heicLib||(heicLib=new Promise((res,rej)=>{if(window.HeicTo)return res();
+  const sc=document.createElement('script');sc.src=HEIC_LIB;sc.integrity=HEIC_SRI;sc.crossOrigin='anonymous';
+  sc.onload=()=>window.HeicTo?res():rej(new Error('heic'));sc.onerror=()=>{heicLib=null;rej(new Error('heic'))};document.head.appendChild(sc)}));
 async function compress(file,max=1600,q=.8){
   // מחזיר null אם התמונה לא נטענת (למשל HEIC או קובץ פגום) במקום להיתקע
   const limit=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
@@ -116,6 +125,10 @@ async function compress(file,max=1600,q=.8){
   try{
     if(window.createImageBitmap){src=await limit(createImageBitmap(file,{imageOrientation:'from-image'}),12000);w=src.width;h=src.height}
   }catch(e){src=null}
+  if(!src&&isHeicFile(file)){
+    try{await limit(loadHeicLib(),60000);src=await limit(window.HeicTo({blob:file,type:'bitmap'}),60000);w=src.width;h=src.height}catch(e){src=null}
+    if(!src)return null;
+  }
   try{
     if(!src){url=URL.createObjectURL(file);src=await limit(loadImg(url),12000);w=src.naturalWidth;h=src.naturalHeight}
     if(!w||!h)return null;
