@@ -1,6 +1,6 @@
 // Signit — service worker: התקנה, פתיחה מהירה, וקבלת קבצי PDF משיתוף (וואטסאפ, מייל).
 // הסכמי הרכב (Apps Script) תמיד נטענים מהרשת.
-const CACHE = 'signit-v3';
+const CACHE = 'signit-v4';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',

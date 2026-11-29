@@ -1,7 +1,7 @@
 {
-  "name": "Signit מסמכים",
-  "short_name": "Signit מסמכים",
-  "description": "מילוי וחתימה על מסמכי PDF, שליחה לחתימה וסיכום תנאי עבודה",
+  "name": "Signit",
+  "short_name": "Signit",
+  "description": "הסכמי רכב ומסמכים לחתימה: מילוי, חתימה, שליחה ושמירה",
   "lang": "he",
   "dir": "rtl",
   "id": "./",
