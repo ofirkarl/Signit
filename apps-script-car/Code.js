@@ -33,6 +33,32 @@ function doGet(e) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
+/* ---------- JSON (לממשק ב-Signit): POST עם {fn, args}, תשובה {ok, result} או {ok:false, error} ---------- */
+function doPost(e) {
+  let out;
+  try {
+    const req = JSON.parse(e.postData.contents);
+    const fn = API[req.fn];
+    if (!fn) throw new Error('פעולה לא מוכרת');
+    out = { ok: true, result: fn.apply(null, req.args || []) };
+  } catch (err) {
+    out = { ok: false, error: String(err && err.message || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+const API = {
+  ping: ping, ownerInit: ownerInit, saveSettings: saveSettings, createContract: createContract,
+  uploadPhoto: uploadPhoto, sharePhotos: sharePhotos, uploadAsset: uploadAsset,
+  listContracts: listContracts, deleteContract: deleteContract,
+  getSign: getSign, listPhotos: listPhotos, getImage: getImage, submitSign: submitSign
+};
+
+function ping(k) {
+  checkKey_(k);
+  return { app: 'Signit Car', email: Session.getEffectiveUser().getEmail() };
+}
+
 function appUrl_() { return ScriptApp.getService().getUrl(); }
 
 function checkKey_(k) {
