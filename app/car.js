@@ -25,7 +25,7 @@ function attach(host) {
     ROOT = host.attachShadow({ mode: 'open' });
     ROOT.innerHTML = '<link rel="stylesheet" href="app/car.css">' +
       '<div id="app"></div><div class="toast" id="toast"></div>' +
-      '<div class="overlay" id="busy"><div id="busyTxt">רגע…</div></div><div class="modal" id="modal"></div>' +
+      '<div class="overlay" id="busy"><div><div id="busyTxt">רגע…</div><button class="btn ghost small hidden" id="busyStop" style="margin-top:14px;color:#fff;border-color:#fff">עצירה</button></div></div><div class="modal" id="modal"></div>' +
       '<img id="carImg" class="hidden" alt="" src="' + CAR_IMG + '">';
   }
 }
@@ -86,7 +86,7 @@ const $=s=>ROOT.querySelector(s);
 const IMG_ACCEPT='image/'+'*';
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2400)}
-function busy(t){const o=$('#busy');if(t===false){o.style.display='none';return}$('#busyTxt').textContent=t||'רגע…';o.style.display='flex'}
+function busy(t,onStop){const o=$('#busy'),b=$('#busyStop');if(t===false){o.style.display='none';b.classList.add('hidden');b.onclick=null;return}$('#busyTxt').textContent=t||'רגע…';b.classList.toggle('hidden',!onStop);b.onclick=onStop||null;o.style.display='flex'}
 function run(fn,...args){return fetch(BOOT.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args}),redirect:'follow'}).catch(()=>{throw new Error('אין חיבור לשרת הרכב. בדקו את האינטרנט.')}).then(r=>r.json().catch(()=>{throw new Error('שרת הרכב לא ענה כמו שצריך. בדקו את הקישור הפרטי בהגדרות.')})).then(j=>{if(!j.ok)throw new Error(j.error||'שגיאה');return j.result})}
 const pad=n=>String(n).padStart(2,'0');
 function dmyFull(iso){if(!iso)return'';const [y,m,d]=iso.split('-');return `${d}/${m}/${y}`}
@@ -114,10 +114,10 @@ async function compress(file,max=1600,q=.8){
   const limit=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
   let src=null,w=0,h=0,url=null;
   try{
-    if(window.createImageBitmap){src=await limit(createImageBitmap(file,{imageOrientation:'from-image'}),25000);w=src.width;h=src.height}
+    if(window.createImageBitmap){src=await limit(createImageBitmap(file,{imageOrientation:'from-image'}),12000);w=src.width;h=src.height}
   }catch(e){src=null}
   try{
-    if(!src){url=URL.createObjectURL(file);src=await limit(loadImg(url),25000);w=src.naturalWidth;h=src.naturalHeight}
+    if(!src){url=URL.createObjectURL(file);src=await limit(loadImg(url),12000);w=src.naturalWidth;h=src.naturalHeight}
     if(!w||!h)return null;
     const s=Math.min(1,max/Math.max(w,h));
     const c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);
@@ -407,7 +407,13 @@ function renderNew(){
   setupSuggest($('#hp'),$('#sgHp'),'hp');
   damageEditor($('#dmg'),n);
   drawThumbs();
-  $('#photoIn').onchange=async e=>{busy('מכין תמונות…');const fs=[...e.target.files];let bad=0;try{for(let i=0;i<fs.length;i++){busy(`מכין תמונות… ${i+1}/${fs.length}`);const d=await compress(fs[i],2000,.82);if(d)n.photos.push(d);else bad++}}finally{e.target.value='';busy(false);drawThumbs()}if(bad)toast(`${bad} תמונות לא נטענו ודולגו`)};
+  $('#photoIn').onchange=async e=>{
+    // כל תמונה מוקטנת ונוספת מיד לתצוגה, כך שרואים התקדמות. תמונה שלא נקראת תוך כ־12 שניות מדולגת, ואפשר לעצור.
+    const fs=[...e.target.files];e.target.value='';let bad=0,stop=false;const onStop=()=>{stop=true};
+    try{for(let i=0;i<fs.length&&!stop;i++){busy(`מכין תמונות… ${i+1}/${fs.length}`,onStop);await new Promise(r=>setTimeout(r,30));
+      const d=await compress(fs[i],2000,.82);if(d){n.photos.push(d);drawThumbs()}else bad++}}
+    finally{busy(false);drawThumbs()}
+    if(stop)toast(`נעצר. נוספו ${n.photos.length} תמונות`);else if(bad)toast(`${bad} תמונות לא נטענו ודולגו`)};
   $('#clauses').oninput=()=>n.customText=true;
   $('#resetText').onclick=()=>{n.clauses=defaultClauses(n.type);n.customText=false;$('#clauses').value=n.clauses.join('\n\n');toast('הנוסח הוחזר')};
   $('#preview').onclick=async()=>{collect();busy('מכין תצוגה…');const pages=await renderDoc(buildRec(),{});busy(false);showPages(pages,'תצוגה מקדימה')};
@@ -511,7 +517,7 @@ function photosModal(x){
     $('#closeM').onclick=async()=>{md.style.display='none';OW.contracts=await run('listContracts',BOOT.k);renderList()};
     $('#addPh').onchange=async e=>{
       const fs=[...e.target.files];if(!fs.length)return;
-      let bad=0;try{for(let i=0;i<fs.length;i++){busy(`מכין ומעלה… ${i+1}/${fs.length}`);const d=await compress(fs[i],2000,.82);if(!d){bad++;continue}x.photoCount=await run('uploadPhoto',BOOT.k,x.id,d)}busy(false);toast(bad?`נשמרו. ${bad} תמונות לא נטענו ודולגו`:'התמונות נשמרו');draw()}
+      let bad=0,stop=false;const onStop=()=>{stop=true};try{for(let i=0;i<fs.length&&!stop;i++){busy(`מכין ומעלה… ${i+1}/${fs.length}`,onStop);const d=await compress(fs[i],2000,.82);if(!d){bad++;continue}x.photoCount=await run('uploadPhoto',BOOT.k,x.id,d)}busy(false);toast(bad?`נשמרו. ${bad} תמונות לא נטענו ודולגו`:'התמונות נשמרו');draw()}
       catch(err){busy(false);toast('שגיאה: '+err.message);draw()}
     };
     const mk=$('#mkShare');
