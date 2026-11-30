@@ -48,6 +48,7 @@ button,label[for]{cursor:pointer}
 .fld input,.fld textarea{min-height:48px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;font-size:16px;width:100%}
 .fld textarea{min-height:110px;resize:vertical;line-height:1.5}
 .ltr{direction:ltr;text-align:left}
+.secret{-webkit-text-security:disc}
 .list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .item .h b{flex:1;min-width:0;overflow-wrap:anywhere}.item .h .st{flex:none}
 .acts{display:flex;gap:8px;flex-wrap:wrap}.acts>*{flex:1 1 0;min-width:0;white-space:nowrap}
@@ -276,13 +277,13 @@ body.carsign #v-car>.bar{display:none}
   <div class="card">
    <p class="muted" style="margin-top:0">נדרש לשליחה לחתימה, לשמירה ב־Drive ולסוכן. מצב: <span class="conn off" id="connS">לא מחובר</span></p>
    <div class="fld"><label for="srvUrl">כתובת ה־Web app</label><input id="srvUrl" class="ltr" placeholder="https://script.google.com/macros/s/…/exec"></div>
-   <div class="fld"><label for="srvKey">מפתח הבעלים (OWNER_KEY)</label><input id="srvKey" class="ltr" type="password" autocomplete="off"></div>
+   <div class="fld"><label for="srvKey">מפתח הבעלים (OWNER_KEY)</label><input id="srvKey" class="ltr secret" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
    <button class="btn2 wide" id="connB">חיבור</button>
   </div>
   <div class="sec">הסוכן</div>
   <div class="card">
    <div id="apiBox" hidden><p class="muted" id="apiS" style="margin-top:0"></p>
-    <div class="fld"><label for="apiKey">מפתח Anthropic API (מתחיל ב־sk-ant-)</label><input id="apiKey" class="ltr" type="password" autocomplete="off"></div>
+    <div class="fld"><label for="apiKey">מפתח Anthropic API (מתחיל ב־sk-ant-)</label><input id="apiKey" class="ltr secret" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
     <button class="btn2 wide" id="apiB">שמירת המפתח בשרת</button></div>
    <div class="fld mt"><label for="aboutMe">עליי</label><textarea id="aboutMe" style="min-height:70px"></textarea></div>
    <div class="fld"><label for="prio">נושאים שהסוכן בודק, נושא בכל שורה</label><textarea id="prio"></textarea></div>
@@ -384,7 +385,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-11-30 23:59';
+const BUILD='2026-12-01 00:10';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -465,7 +466,7 @@ const own=(fn,...a)=>{if(!S.srv)return Promise.reject(new Error('NO_SERVER'));re
 const errMsg=e=>{const m=String(e&&e.message||e);return m==='NO_SERVER'?'צריך לחבר את שרת המסמכים בהגדרות':m==='OFFLINE'?'אין חיבור לשרת. בדקו את האינטרנט.':m==='BAD_SERVER'?'השרת לא ענה כמו שצריך. בדקו את הכתובת בהגדרות.':m==='NO_API_KEY'?'חסר מפתח API לסוכן (הגדרות ← הסוכן)':m==='אין הרשאה'?'אין הרשאה: מפתח הבעלים בהגדרות לא תואם לשרת':m};
 const depId=()=>{const m=(S.srv&&S.srv.url||'').match(/\/macros\/s\/([^/]+)\/exec/);return m?m[1]:''};
 function connUI(ok,email){const s=$('#connS');s.textContent=ok?'מחובר'+(email?` (${email})`:''):'לא מחובר';s.className='conn '+(ok?'on':'off');$('#apiBox').hidden=!ok;$('#apiS').textContent=S.hasApi?'יש מפתח שמור בשרת. אפשר להחליף אותו כאן.':'עוד לא נשמר מפתח. יוצרים אותו ב־console.anthropic.com ← API Keys.'}
-$('#connB').onclick=async()=>{const url=$('#srvUrl').value.trim(),k=$('#srvKey').value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url)){toast('הכתובת צריכה להסתיים ב־/exec');return}if(!k){toast('חסר מפתח בעלים');return}
+$('#connB').onclick=async()=>{const url=$('#srvUrl').value.trim(),k=$('#srvKey').value.trim()||(S.srv&&S.srv.k)||'';if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url)){toast('הכתובת צריכה להסתיים ב־/exec');return}if(!k){toast('חסר מפתח בעלים');return}
  const prev=S.srv;S.srv={url,k};try{const r=await own('ping');S.hasApi=r.hasApiKey;LS.set('sd.server',S.srv);connUI(true,r.email);toast('השרת מחובר');pullSettings()}catch(e){S.srv=prev;connUI(false);toast(errMsg(e))}};
 $('#apiB').onclick=async()=>{const v=$('#apiKey').value.trim();if(!v){toast('הדביקו מפתח');return}try{S.hasApi=await own('setApiKey',v);$('#apiKey').value='';connUI(true);toast('המפתח נשמר בשרת')}catch(e){toast(errMsg(e))}};
 let pT;function pushSettings(){if(!S.srv||MODE!=='owner')return;clearTimeout(pT);pT=setTimeout(()=>own('saveSettings',{profile:S.profile,sig:S.sig,ini:S.ini,prio:prioEl.value,about:aboutEl.value}).catch(()=>{}),1200)}
@@ -478,7 +479,8 @@ $('#profile').innerHTML=PROFILE.map(([k,l])=>`<div class="fld"><label for="pf-${
 PROFILE.forEach(([k])=>{const i=$('#pf-'+k);i.value=S.profile[k]||'';i.oninput=()=>{S.profile[k]=i.value.trim();LS.set('pf.profile',S.profile);pushSettings()}});
 const prioEl=$('#prio'),aboutEl=$('#aboutMe');prioEl.value=LS.get('pf.prio',DEF_PRIO.join('\n'));aboutEl.value=LS.get('pf.about',DEF_ABOUT);
 prioEl.oninput=()=>{LS.set('pf.prio',prioEl.value);pushSettings()};aboutEl.oninput=()=>{LS.set('pf.about',aboutEl.value);pushSettings()};
-$('#srvUrl').value=S.srv?.url||'';$('#srvKey').value=S.srv?.k||'';
+/* המפתח לא מוחזר לשדה (וגם השדות אינם type=password), כדי שכרום לא יחשוב שזה טופס כניסה ויציע לשמור סיסמה בכל מעבר מסך */
+$('#srvUrl').value=S.srv?.url||'';$('#srvKey').value='';$('#srvKey').placeholder=S.srv?.k?'המפתח שמור במכשיר. להחלפה, הדביקו מפתח חדש':'';
 function loadSettings(){renderSig();$('#carS').textContent=carLink()?'הקישור הפרטי שמור במכשיר הזה.':'עוד לא נשמר קישור פרטי.'}
 
 /* ================= car agreements (temporary: the UI still lives in Apps Script) ================= */
