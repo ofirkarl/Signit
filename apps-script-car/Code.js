@@ -62,7 +62,7 @@ const API = {
   listContracts: listContracts, deleteContract: deleteContract,
   getSign: getSign, listPhotos: listPhotos, getImage: getImage, submitSign: submitSign,
   listCustomers: listCustomers, deleteCustomer: deleteCustomer,
-  getPdf: getPdf, markWaSent: markWaSent
+  getPdf: getPdf, markWaSent: markWaSent, diagEcho: diagEcho
 };
 
 /* ---------- שליחת ה-PDF בוואטסאפ מהטלפון של הבעלים ---------- */
@@ -375,25 +375,38 @@ function uploadPhoto(k, id, dataUrl) {
    from יכול להיות:
    - מחרוזת: מזהה קבוע של המנה (מתור ההעלאה ברקע). השרת זוכר ב-rec.batches כמה תמונות מכל מנה שמר (30 המנות האחרונות).
    - מספר: כמה תמונות הלקוח חושב שכבר שמורות בהסכם לפני המנה (העלאה ישירה, בלי תור). */
-function uploadPhotos(k, id, from, list) {
+function uploadPhotos(k, id, from, list, diag) {
+  // diag=true (מתור ההעלאה): מחזיר {n, ms} עם זמני כל חלק בשרת, במילישניות, לאבחון העלאה. בלי diag מחזיר רק את n.
+  const T0 = Date.now(), ms = {}, mark = (name, t) => { ms[name] = Date.now() - t; return Date.now(); };
   checkKey_(k);
+  let t = Date.now();
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
+  t = mark('lock', t);
+  const out = n => diag ? { n: n, ms: Object.assign(ms, { total: Date.now() - T0 }) } : n;
   try {
     const x = loadRec_(id);
+    t = mark('load', t);
     let n = x.rec.photoCount || 0;
     const bid = typeof from === 'string' ? from.slice(0, 40) : '';
     const done = x.rec.batches || {};
     const skip = bid ? (done[bid] || 0) : Math.max(0, n - (Number(from) || 0));
     const todo = (list || []).slice(skip);
-    if (!todo.length) return n;
+    if (!todo.length) return out(n);
     const folder = photosFolder_(x.rec);
+    t = mark('folder', t);
     let saved = 0;
     try {
+      ms.decode = 0; ms.files = 0;                    // סכום על כל התמונות במנה: פענוח הטקסט, ושמירה ב-Drive
       todo.forEach(d => {
-        folder.createFile(dataUrlToBlob_(d, 'רכב ' + String(n + 1).padStart(2, '0') + '.jpg'));
+        let a = Date.now();
+        const b = dataUrlToBlob_(d, 'רכב ' + String(n + 1).padStart(2, '0') + '.jpg');
+        ms.decode += Date.now() - a; a = Date.now();
+        folder.createFile(b);
+        ms.files += Date.now() - a;
         n++; saved++;
       });
+      t = Date.now();
     } finally {
       x.rec.photoCount = n;
       if (bid) {
@@ -402,10 +415,14 @@ function uploadPhotos(k, id, from, list) {
         x.rec.batches = done;
       }
       writeRec_(x); indexPut_(x.rec);
+      t = mark('save', t);
     }
-    return n;
+    return out(n);
   } finally { lock.releaseLock(); }
 }
+
+/* בדיקת מהירות מהטלפון (אבחון העלאה): מקבל טקסט בגודל נתון ומחזיר רק את אורכו, כדי למדוד את השליחה בלי Drive */
+function diagEcho(k, s) { checkKey_(k); return String(s || '').length; }
 
 function sharePhotos(k, id) {
   checkKey_(k);

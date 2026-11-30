@@ -584,6 +584,19 @@ function qUI(){
   bar.classList.remove('hidden');
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* אבחון העלאה (שלב 13ב חלק א): 20 המנות האחרונות נשמרות בטלפון ומוצגות בהגדרות */
+const DIAGKEY='signit_car_diag';
+const diagGet=()=>{try{return JSON.parse(localStorage.getItem(DIAGKEY)||'[]')}catch(e){return[]}};
+function diagAdd(x){try{const L=diagGet();L.unshift(Object.assign({at:Date.now()},x));localStorage.setItem(DIAGKEY,JSON.stringify(L.slice(0,20)))}catch(e){}}
+const sec=ms=>ms==null?'–':(ms/1000).toFixed(1);
+function diagHtml(){
+  const L=diagGet();if(!L.length)return'<p class="hint">עוד אין מדידות. הן נאספות בכל העלאת תמונות.</p>';
+  return L.map(d=>{const t=new Date(d.at).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    if(d.err)return `<div class="list-item"><div><b>${t} · ${d.k} תמונות · ${d.kb}KB · נכשל אחרי ${sec(d.ms)} ש׳</b><div class="sub">${esc(d.err)}</div></div></div>`;
+    const s=d.srv||{},net=s.total!=null?d.ms-s.total:null;
+    return `<div class="list-item"><div><b>${t} · ${d.k} תמונות · ${d.kb}KB · סה"כ ${sec(d.ms)} ש׳</b>
+      <div class="sub">שליחה והפעלת השרת: ${sec(net)} · בשרת: ${sec(s.total)} (המתנה לנעילה ${sec(s.lock)}, קריאת ההסכם ${sec(s.load)}, תיקייה ${sec(s.folder)}, פענוח ${sec(s.decode)}, שמירת התמונות ב-Drive ${sec(s.files)}, עדכון ההסכם ${sec(s.save)})</div></div></div>`}).join('');
+}
 /* מעלה את מה שבתור, מנה אחרי מנה, כל עוד הדף מוצג. בשגיאה מחכה ומנסה שוב. */
 async function pump(){
   if(pumping||!BOOT.k||!window.indexedDB)return;pumping=true;let wl=null,did=false;
@@ -595,11 +608,14 @@ async function pump(){
       if(!wl)wl=await wakeOn();
       const j=jobs[0],part=await qBatch(j);
       if(!part.length){await qDone(j,j.total-j.sent);continue}
+      const t0=Date.now(),kb=Math.round(part.reduce((a,d)=>a+d.length,0)/1024);
       try{
-        const n=await run('uploadPhotos',BOOT.k,j.id,j.uid+':'+j.sent,part);
+        const r=await run('uploadPhotos',BOOT.k,j.id,j.uid+':'+j.sent,part,true);
+        const n=typeof r==='number'?r:r.n;diagAdd({k:part.length,kb,ms:Date.now()-t0,srv:r&&r.ms||null});
         qErr='';did=true;await qDone(j,part.length);
         const c=(OW.contracts||[]).find(x=>x.id===j.id);if(c)c.photoCount=n;
       }catch(e){
+        diagAdd({k:part.length,kb,ms:Date.now()-t0,err:e.message||'שגיאה'});
         if(/לא נמצא/.test(e.message||'')){await qDrop(j.id);if(ROOT)toast('ההסכם בוטל, התמונות שלו לא יועלו');continue}
         qErr=e.message||'שגיאה';qUI();await sleep(15000);if(document.hidden)break;
       }
@@ -755,7 +771,21 @@ function renderSettings(){
     <p class="hint" style="margin-top:0">כל הסכם חדש שומר את הלקוח לבד. בהקלדה של "לכבוד" או "ח.פ" מוצעים הלקוחות השמורים.</p>
     <div id="custList" style="margin-top:6px"></div>
   </div>
+  <div class="card"><h2>אבחון העלאה</h2>
+    <p class="hint" style="margin-top:0">כמה זמן לקחה כל מנה של תמונות, ולאן הלך הזמן. "שליחה והפעלת השרת" הוא הזמן של הטלפון והאינטרנט ושל Apps Script עד שהתחיל לעבוד. "בשרת" הוא הזמן שהשרת עבד.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn ghost small" id="diagTest" style="width:auto">בדיקת מהירות</button><button class="btn ghost small" id="diagClr" style="width:auto">ניקוי המדידות</button></div>
+    <p class="hint" id="diagRes" style="margin:0 0 8px"></p>
+    <div id="diagList">${diagHtml()}</div>
+  </div>
   <button class="btn main" id="saveS">שמירה</button>`);
+  $('#diagClr').onclick=()=>{try{localStorage.removeItem(DIAGKEY)}catch(e){}$('#diagList').innerHTML=diagHtml()};
+  // בדיקת מהירות: בקשה ריקה (כמה זמן לוקח ל-Apps Script רק להתחיל), ואז שליחה של 1MB בלי Drive (מהירות השליחה מהטלפון)
+  $('#diagTest').onclick=async()=>{const out=$('#diagRes');out.textContent='בודק… (כחצי דקה)';
+    try{const a=Date.now();await run('ping',BOOT.k);const p=Date.now()-a;
+      const b=Date.now();await run('diagEcho',BOOT.k,'x'.repeat(1e6));const e=Date.now()-b;
+      const up=Math.max(1,e-p),mbps=(8/(up/1000)).toFixed(1);
+      out.textContent=`בקשה ריקה: ${sec(p)} ש׳. שליחת 1MB: ${sec(e)} ש׳, כלומר כ־${mbps} מגה־ביט לשנייה בהעלאה (אחרי שמורידים את זמן הבקשה הריקה).`;
+    }catch(err){out.textContent='הבדיקה נכשלה: '+err.message}};
   const drawCust=()=>{
     const L=OW.customers||[];
     $('#custList').innerHTML=L.length?L.map((c,i)=>`<div class="list-item"><div><b>${esc(c.to||'')}</b><div class="sub">${[c.hp?'ח.פ '+c.hp:'',c.phone||'',c.signer&&c.signer.name?'חתם/ה: '+c.signer.name:''].filter(Boolean).map(esc).join(' · ')}</div></div>
