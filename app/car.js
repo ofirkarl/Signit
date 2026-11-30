@@ -87,7 +87,7 @@ const IMG_ACCEPT='image/'+'*';
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2400)}
 function busy(t,onStop){const o=$('#busy'),b=$('#busyStop');if(t===false){o.style.display='none';b.classList.add('hidden');b.onclick=null;return}$('#busyTxt').textContent=t||'רגע…';b.classList.toggle('hidden',!onStop);b.onclick=onStop||null;o.style.display='flex'}
-function run(fn,...args){return fetch(BOOT.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args}),redirect:'follow'}).catch(()=>{throw new Error('אין חיבור לשרת הרכב. בדקו את האינטרנט.')}).then(r=>r.json().catch(()=>{throw new Error('שרת הרכב לא ענה כמו שצריך. בדקו את הקישור הפרטי בהגדרות.')})).then(j=>{if(!j.ok)throw new Error(j.error||'שגיאה');return j.result})}
+function run(fn,...args){return SignitShared.post(BOOT.url,fn,args).catch(e=>{const m=e&&e.message;throw new Error(m==='OFFLINE'?'אין חיבור לשרת הרכב. בדקו את האינטרנט.':m==='BAD_SERVER'?'שרת הרכב לא ענה כמו שצריך. בדקו את הקישור הפרטי בהגדרות.':m==='ERR'?'שגיאה':m)})}
 const pad=n=>String(n).padStart(2,'0');
 function dmyFull(iso){if(!iso)return'';const [y,m,d]=iso.split('-');return `${d}/${m}/${y}`}
 function dmyShort(iso){if(!iso)return'';const [y,m,d]=iso.split('-');return `${+d}/${+m}/${y.slice(2)}`}
@@ -312,14 +312,7 @@ function sigPad(holder){
   return {
     clear(){x.clearRect(0,0,c.width,c.height);empty=true;ph.style.display='grid'},
     isEmpty:()=>empty,
-    data(){ // חיתוך לשוליים של החתימה
-      const d=x.getImageData(0,0,c.width,c.height).data;let a=c.width,b=c.height,e=0,f=0;
-      for(let yy=0;yy<c.height;yy++)for(let xx=0;xx<c.width;xx++)if(d[(yy*c.width+xx)*4+3]>10){if(xx<a)a=xx;if(xx>e)e=xx;if(yy<b)b=yy;if(yy>f)f=yy}
-      if(e<=a)return c.toDataURL('image/png');
-      const m=10,o=document.createElement('canvas');o.width=e-a+2*m;o.height=f-b+2*m;
-      o.getContext('2d').drawImage(c,a-m,b-m,o.width,o.height,0,0,o.width,o.height);
-      return o.toDataURL('image/png');
-    }
+    data(){return SignitShared.trimInk(c,10)||c.toDataURL('image/png')} // חיתוך לשולי החתימה
   };
 }
 

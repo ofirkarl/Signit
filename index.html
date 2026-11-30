@@ -13,6 +13,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="shared/core.js"></script>
 <style>
 :root{--bg:#F7F3EA;--card:#fff;--ink:#22303C;--mut:#6B7580;--line:#E3DCCD;--acc:#F3C744;--pen:#1f37c4;--tab:#ff6a2b;--ok:#11804a;--warn:#b25b00;--bad:#D2402F;--navh:0px;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
@@ -383,7 +384,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-11-30 08:15';
+const BUILD='2026-11-30 08:30';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -459,7 +460,7 @@ $$('[data-sheet]').forEach(b=>b.onclick=()=>openSheet(b.dataset.sheet));
 
 /* ================= server ================= */
 const execUrl=()=>MODE==='signer'?`https://script.google.com/macros/s/${encodeURIComponent(Q.get('s'))}/exec`:(S.srv&&S.srv.url);
-async function api(fn,...args){const url=execUrl();if(!url)throw new Error('NO_SERVER');let r;try{r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args}),redirect:'follow'})}catch(e){throw new Error('OFFLINE')}let j;try{j=await r.json()}catch(e){throw new Error('BAD_SERVER')}if(!j.ok)throw new Error(j.error||'ERR');return j.result}
+async function api(fn,...args){const url=execUrl();if(!url)throw new Error('NO_SERVER');return SignitShared.post(url,fn,args)}
 const own=(fn,...a)=>{if(!S.srv)return Promise.reject(new Error('NO_SERVER'));return api(fn,S.srv.k,...a)};
 const errMsg=e=>{const m=String(e&&e.message||e);return m==='NO_SERVER'?'צריך לחבר את שרת המסמכים בהגדרות':m==='OFFLINE'?'אין חיבור לשרת. בדקו את האינטרנט.':m==='BAD_SERVER'?'השרת לא ענה כמו שצריך. בדקו את הכתובת בהגדרות.':m==='NO_API_KEY'?'חסר מפתח API לסוכן (הגדרות ← הסוכן)':m==='אין הרשאה'?'אין הרשאה: מפתח הבעלים בהגדרות לא תואם לשרת':m};
 const depId=()=>{const m=(S.srv&&S.srv.url||'').match(/\/macros\/s\/([^/]+)\/exec/);return m?m[1]:''};
@@ -948,7 +949,7 @@ pad.onpointerup=pad.onpointercancel=()=>{drawing=false};
 $('#padClr').onclick=sizePad;
 function renderFonts(){const t=$('#typedI').value||'חתימה';$('#fonts').innerHTML=FONTS.map(f=>`<button data-f="${f}" aria-pressed="${f===font}" style="font-family:'${f}';color:${ink}"></button>`).join('');$$('#fonts button').forEach(b=>{b.textContent=t;b.onclick=()=>{font=b.dataset.f;renderFonts()}})}
 $('#typedI').oninput=renderFonts;
-function trim(c){const ctx=c.getContext('2d'),{width:w,height:h}=c,d=ctx.getImageData(0,0,w,h).data;let x0=w,y0=h,x1=-1,y1=-1;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}if(x1<0)return null;const pd=6,o=document.createElement('canvas');o.width=x1-x0+pd*2;o.height=y1-y0+pd*2;o.getContext('2d').drawImage(c,x0-pd,y0-pd,o.width,o.height,0,0,o.width,o.height);return o.toDataURL('image/png')}
+const trim=c=>SignitShared.trimInk(c,6);
 $('#padOk').onclick=async()=>{let url;if(mode==='draw'){if(!inked){toast('ציירו חתימה קודם');return}url=trim(pad)}else{const t=$('#typedI').value.trim();if(!t){toast('הקלידו טקסט');return}try{await document.fonts.load(`140px "${font}"`,t)}catch(e){}const c=document.createElement('canvas');c.width=1400;c.height=320;const x=c.getContext('2d');x.font=`${font==='Heebo'?'500 110px':'150px'} "${font}", cursive`;x.fillStyle=ink;x.textBaseline='middle';x.direction=HEB.test(t)?'rtl':'ltr';x.textAlign='center';x.fillText(t,700,165);url=trim(c)}
  if(!url){toast('החתימה ריקה');return}S[padKind]=url;if($('#remember').checked)LS.set('pf.'+padKind,url);else LS.del('pf.'+padKind);const cb=padCb,kind=padKind;closePad();if(cb)cb();const n=autoSign(kind);renderSig();if(S.bytes){renderFields();if(FM)renderFP()}saveDraft();pushSettings();if(n>1)toast(`החתימה הוצבה ב־${n} שדות`)};
 $('#padCancel').onclick=closePad;
