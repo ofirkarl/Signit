@@ -5,7 +5,7 @@
 - `index.html`: מסך הפתיחה וכל צד המסמכים. `#car`, `#docs` ו־`#settings` פותחים ישר את המסך המתאים.
 - `app/car.js`, `app/car.css`: מסכי הרכב (ניהול הסכמים, מאגר לקוחות, תמונות, ומסך החתימה של הלקוח).
 - `shared/core.js`: קוד משותף לשני החלקים (קריאה לשרת, חיתוך חתימה).
-- `apps-script/`: שרת המסמכים (Google Apps Script).
+- `apps-script/`: שרת המסמכים (Google Apps Script, מחובר ב־clasp).
 - `apps-script-car/`: שרת הרכב (Google Apps Script, מחובר ב־clasp). מחזיר רק JSON.
 - `car/`, `docs/`: כתובות ישנות. הן רק מעבירות לאפליקציה, כדי שקישורים ישנים ימשיכו לעבוד.
 
@@ -30,13 +30,17 @@
 
 ### הקמת שרת המסמכים (פעם אחת)
 1. ב־script.google.com יוצרים פרויקט חדש בשם "Signit מסמכים".
-2. מדביקים את `Code.gs`. ב־Project Settings מסמנים "Show appsscript.json" ומדביקים את `appsscript.json`.
+2. מדביקים את `Code.js`. ב־Project Settings מסמנים "Show appsscript.json" ומדביקים את `appsscript.json`.
 3. מריצים את `setup` ומאשרים הרשאות. **מפתח הבעלים** מופיע ביומן (Execution log).
 4. Deploy ← New deployment ← Web app. Execute as: Me. Who has access: Anyone. מעתיקים את כתובת ה־Web app, שמסתיימת ב־`/exec`.
 5. באפליקציה: הגדרות ← חיבור לשרת. מדביקים את הכתובת ואת המפתח.
 6. בשביל הסוכן: יוצרים מפתח ב־console.anthropic.com ← API Keys, ומדביקים אותו באפליקציה תחת "מפתח לסוכן". המפתח נשמר בשרת בלבד.
 
-אחרי שינוי ב־`Code.gs`: Deploy ← Manage deployments ← עריכה ← New version. הכתובת נשארת אותה כתובת.
+**עדכון שרת המסמכים:** מתיקייה `apps-script/` מריצים:
+1. `clasp.cmd push`
+2. `clasp.cmd deploy -i <מזהה הפריסה> -d "<מה השתנה>"`
+
+הכתובת נשארת אותה כתובת.
 
 ## התקנה בטלפון
 1. פותחים את הכתובת ב־Chrome.
