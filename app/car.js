@@ -376,7 +376,9 @@ function renderNew(){
     shell(`<div class="card"><h2>עוד צעד אחד לפני ההסכם הראשון</h2><p>צריך לשמור פעם אחת את החתימה שלך, והיא תוטמע בכל הסכם.</p><button class="btn main" id="goSet">לחתימה שלי</button></div>`);
     $('#goSet').onclick=()=>{OW.tab='set';ownerRender()};return;
   }
-  shell(`
+  shell(`${n.editId?`<div class="card" style="border:2px solid #E0A100"><h2 style="margin-top:0">עריכת ההסכם ל${esc(n.editTo||n.to)}</h2>
+    <p class="hint" style="margin:0 0 10px">אחרי השמירה ייווצר קישור חדש לחתימה, והקישור הקודם יפסיק לעבוד. מי שיפתח אותו יראה שההסכם עודכן.${n.editPhotos?` ${n.editPhotos} התמונות שכבר עלו נשארות, ותמונות שתוסיפו כאן יתווספו אליהן.`:''}</p>
+    <button class="btn ghost small" id="editCancel" style="width:auto">ביטול העריכה</button></div>`:''}
   <div class="card">
     <div class="seg"><button data-type="daily" class="${!m?'on':''}">יומי</button><button data-type="monthly" class="${m?'on':''}">חודשי</button></div>
     <label class="f"><span>לכבוד (חברת ההפקה)</span><input id="to" value="${esc(n.to)}" placeholder="למשל: מאי טי וי תקשורת בע&quot;מ" autocomplete="off"></label>
@@ -411,9 +413,9 @@ function renderNew(){
     <p class="hint">שינוי כאן חל רק על ההסכם הזה. לשינוי קבוע: הגדרות ← נוסח קבוע.</p>
   </details></div>
   <button class="btn ghost" id="preview" style="width:100%;margin-bottom:10px">תצוגה מקדימה</button>
-  <button class="btn main" id="create">יצירת קישור לחתימה</button>
+  <button class="btn main" id="create">${n.editId?'שמירה ויצירת קישור חדש':'יצירת קישור לחתימה'}</button>
   `);
-  ROOT.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{collect();if(n.type===b.dataset.type)return;const keep={to:n.to,hp:n.hp,from:n.from,until:n.until,phone:n.phone,date:n.date};NEW=blankNew(b.dataset.type);Object.assign(NEW,keep);renderNew()});
+  ROOT.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{collect();if(n.type===b.dataset.type)return;const keep={to:n.to,hp:n.hp,from:n.from,until:n.until,phone:n.phone,date:n.date,editId:n.editId,editTo:n.editTo,editPhotos:n.editPhotos};NEW=blankNew(b.dataset.type);Object.assign(NEW,keep);renderNew()});
   setupSuggest($('#to'),$('#sgTo'),'to');
   setupSuggest($('#hp'),$('#sgHp'),'hp');
   damageEditor($('#dmg'),n);
@@ -429,6 +431,7 @@ function renderNew(){
   $('#resetText').onclick=()=>{n.clauses=defaultClauses(n.type);n.customText=false;$('#clauses').value=n.clauses.join('\n\n');toast('הנוסח הוחזר')};
   $('#preview').onclick=async()=>{collect();busy('מכין תצוגה…');const pages=await renderDoc(buildRec(),{});busy(false);showPages(pages,'תצוגה מקדימה')};
   $('#create').onclick=createNow;
+  if($('#editCancel'))$('#editCancel').onclick=()=>{NEW=null;OW.tab='list';ownerRender()};
   $('#saveDmg').onclick=async()=>{
     const s=Object.assign({},OW.settings);delete s.sigDataUrl;
     s.defaultDamages=n.damages.map(d=>({x:d.x,y:d.y,note:d.note||'',photoId:d.photoId||'',thumb:d.thumb||''}));
@@ -489,7 +492,8 @@ async function createNow(){
   const rec=buildRec();const photos=n.photos.slice();delete rec.ownerSig;delete rec.photoCount;
   busy('יוצר קישור…');
   try{
-    const r=await run('createContract',BOOT.k,rec,[]);const url=signitLink(r.url);
+    const edit=n.editId;
+    const r=edit?await run('updateContract',BOOT.k,edit,rec):await run('createContract',BOOT.k,rec,[]);const url=signitLink(r.url);
     if(r.customers)OW.customers=r.customers;
     // הקישור מוצג מיד. התמונות נכנסות לתור בטלפון ועולות ברקע (pump).
     // רק אם אי אפשר לשמור בטלפון (IndexedDB חסום), מעלים כמו קודם ומחכים, עם "המשך העלאה" אם זה נקטע.
@@ -502,7 +506,7 @@ async function createNow(){
     const upBox=()=>up.sent>=photos.length?'':`<div class="card" id="upBox" style="text-align:right;border:2px solid #E0A100"><b>ההעלאה נקטעה: הועלו ${up.sent} מתוך ${photos.length} תמונות.</b>
       <p class="hint" style="margin-top:6px">הקישור כבר תקין. כדאי להשלים את התמונות לפני השליחה, כשיש קליטה טובה.</p>
       <button class="btn main" id="resumeUp">המשך העלאה (${photos.length-up.sent} תמונות)</button></div>`;
-    md.innerHTML=`<div class="wrap center"><div class="big-ok">✓</div><h1>הקישור מוכן</h1><p class="sub">הסכם ל${esc(n.to)} · ${esc(rec.f.fromTxt)}</p>${queued?`<div class="card" style="text-align:right"><b>${photos.length} תמונות עולות ברקע.</b>
+    md.innerHTML=`<div class="wrap center"><div class="big-ok">✓</div><h1>${edit?'ההסכם עודכן. זה הקישור החדש':'הקישור מוכן'}</h1>${edit?'<p class="hint">הקישור הקודם הפסיק לעבוד. שלחו ללקוח את הקישור הזה.</p>':''}<p class="sub">הסכם ל${esc(n.to)} · ${esc(rec.f.fromTxt)}</p>${queued?`<div class="card" style="text-align:right"><b>${photos.length} תמונות עולות ברקע.</b>
       <p class="hint" style="margin:6px 0 0">אפשר לשלוח את הקישור כבר עכשיו. ההתקדמות מופיעה בתחתית המסך וברשימת ההסכמים. אם המסך כבה או ש־Signit נסגר, ההעלאה תמשיך כשתפתחו אותו שוב.</p></div>`:''}<div id="upSlot">${upBox()}</div>
       <a class="btn wa" href="${waLink(n.phone,msg)}" target="_blank" rel="noopener">שליחה בוואטסאפ</a>
       <div style="height:10px"></div><button class="btn ghost" id="copyL" style="width:100%">העתקת הקישור</button>
@@ -520,6 +524,20 @@ async function createNow(){
   }catch(e){busy(false);toast('שגיאה: '+e.message)}
 }
 
+/* עריכת הסכם שנשלח ועוד לא נחתם (שלב 15): טוען את ההסכם לטופס "הסכם חדש" במצב עריכה */
+async function editContract(id){
+  busy('טוען את ההסכם…');
+  try{
+    const r=await run('getContract',BOOT.k,id);busy(false);
+    if(r.status==='signed'){toast('ההסכם כבר נחתם, ואי אפשר לערוך אותו');return}
+    const f=r.f||{},s=OW.settings;
+    NEW={type:r.type||f.type||'daily',date:f.date||todayIso(),to:f.to||'',hp:f.hp||'',from:f.from||'',until:f.until||'',phone:f.phone||'',
+      price:f.price!=null?f.price:(r.type==='monthly'?s.priceMonth:s.priceDay),prorata:f.prorata!=null?f.prorata:s.priceProrata,test:f.test||s.test,
+      clauses:(r.clauses&&r.clauses.length)?r.clauses.slice():defaultClauses(r.type||'daily'),customText:true,
+      damages:(r.damages||[]).map(d=>Object.assign({},d)),photos:[],editId:id,editTo:f.to||'',editPhotos:r.photoCount||0};
+    OW.tab='new';ownerRender();
+  }catch(e){busy(false);toast('ההסכם לא נטען: '+e.message)}
+}
 /* ביטול הסכם אחד או כמה (שלב 14). ההסכמים נעלמים מהרשימה מיד, והשרת מסיים ברקע.
    אם השרת נכשל, הם חוזרים לרשימה עם הודעה. תמונות שעוד חיכו בתור להסכמים האלה נמחקות מהתור. */
 async function cancelMany(ids){
@@ -748,6 +766,7 @@ function renderList(){
          <a class="btn ghost small" href="${x.pdfUrl}" target="_blank">פתיחת PDF</a>
          <a class="btn ghost small" href="${waLink(x.phone,`פרטי רכב המצלמה (רישיון רכב, קוד אימובילייזר ועוד):\n${signitLink(x.url)}\nתודה, ${OW.settings.ownerName||''}`)}" target="_blank">שליחת דף מידע</a>`:
         `<a class="btn ghost small" href="${waLink(x.phone,fill(OW.settings.waText||DEFAULT_SETTINGS.waText,{'קישור':signitLink(x.url),'שם':OW.settings.ownerName||''}))}" target="_blank">שליחה שוב</a>
+         <button class="btn ghost small" data-edit="${x.id}">עריכה</button>
          <button class="btn ghost small" data-copy="${esc(signitLink(x.url))}">העתקת קישור</button>
          <button class="btn ghost small" data-del="${x.id}">ביטול</button>`}
       </div></div>
@@ -758,6 +777,7 @@ function renderList(){
   qUI();
   ROOT.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(b.dataset.copy);toast('הקישור הועתק')});
   ROOT.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>cancelMany([b.dataset.del]));
+  ROOT.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editContract(b.dataset.edit));
   if($('#selOn'))$('#selOn').onclick=()=>{OW.sel=new Set();renderList()};
   if($('#selCancel'))$('#selCancel').onclick=()=>{OW.sel=null;renderList()};
   if($('#selAll'))$('#selAll').onclick=()=>{OW.sel=OW.sel.size===c.length?new Set():new Set(c.map(x=>x.id));renderList()};
@@ -959,7 +979,7 @@ async function gallery(){
 let SG=null;
 async function signStart(){
   busy('טוען את ההסכם…');
-  try{SG=await run('getSign',BOOT.id,BOOT.t)}catch(e){busy(false);$('#app').innerHTML=`<div class="wrap"><div class="card center" style="margin-top:40px"><h2>הקישור לא פעיל</h2><p class="sub">ייתכן שההסכם בוטל. כדאי לפנות לשולח.</p></div></div>`;return}
+  try{SG=await run('getSign',BOOT.id,BOOT.t)}catch(e){busy(false);const upd=/עודכן/.test(e.message||'');$('#app').innerHTML=`<div class="wrap"><div class="card center" style="margin-top:40px"><h2>${upd?'ההסכם עודכן':'הקישור לא פעיל'}</h2><p class="sub">${upd?'השולח עדכן את ההסכם אחרי שהקישור הזה נשלח. בקשו ממנו את הקישור החדש.':'ייתכן שההסכם בוטל. כדאי לפנות לשולח.'}</p></div></div>`;return}
   if(SG.status==='signed'){busy(false);signedScreen(true);return}
   const pages=await renderDoc(SG,{});busy(false);
   $('#app').innerHTML=`

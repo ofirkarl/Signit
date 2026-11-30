@@ -63,7 +63,8 @@ const API = {
   getSign: getSign, listPhotos: listPhotos, getImage: getImage, submitSign: submitSign,
   listCustomers: listCustomers, deleteCustomer: deleteCustomer,
   getPdf: getPdf, markWaSent: markWaSent, diagEcho: diagEcho,
-  photoUpload: photoUpload, photosDone: photosDone, driveCleanup: driveCleanup
+  photoUpload: photoUpload, photosDone: photosDone, driveCleanup: driveCleanup,
+  getContract: getContract, updateContract: updateContract
 };
 
 /* ---------- שליחת ה-PDF בוואטסאפ מהטלפון של הבעלים ---------- */
@@ -323,6 +324,36 @@ function saveSettings(k, s) {
   delete s.sigDataUrl;
   writeJson_(f.data, 'settings.json', s);
   return true;
+}
+
+/* עריכת הסכם שנשלח ועוד לא נחתם (שלב 15) */
+function getContract(k, id) {
+  checkKey_(k);
+  const r = loadRec_(id).rec;
+  return { id: r.id, type: r.type, f: r.f, clauses: r.clauses, damages: r.damages || [], status: r.status, photoCount: r.photoCount || 0 };
+}
+/* שומר את השינויים ויוצר קוד חדש לקישור. הקוד הישן נשמר ב-oldTokens, כך שמי שפותח את הקישור הישן רואה "ההסכם עודכן".
+   ההסכם נשאר אותו הסכם: אותו מזהה, אותה תיקייה ואותן תמונות. */
+function updateContract(k, id, rec) {
+  checkKey_(k);
+  let customers = null;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const x = loadRec_(id), r = x.rec;
+    if (r.status === 'signed') throw new Error('ההסכם כבר נחתם, ואי אפשר לערוך אותו. אפשר ליצור הסכם חדש.');
+    ['type', 'f', 'clauses', 'damages', 'header', 'ownerName'].forEach(key => { if (rec && rec[key] !== undefined) r[key] = rec[key]; });
+    r.oldTokens = (r.oldTokens || []).concat(r.token).slice(-20);
+    r.token = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+    r.updatedAt = new Date().toISOString();
+    if (r.folderId) {                                 // שם התיקייה עוקב אחרי התאריך והלקוח
+      const safe = v => String(v || '').replace(/[\\/:*?"<>|]/g, ' ').trim();
+      try { DriveApp.getFolderById(r.folderId).setName((r.f.from || '') + ' - ' + safe(r.f.to)); } catch (err) {}
+    }
+    writeRec_(x); indexPut_(r);
+    try { customers = upsertCustomer_({ to: r.f.to, hp: r.f.hp, phone: r.f.phone }); } catch (err) {}
+    return { id: r.id, url: signUrl_(r), customers: customers };
+  } finally { lock.releaseLock(); }
 }
 
 function createContract(k, rec, photos) {
@@ -611,6 +642,8 @@ function deleteContract(k, ids) {
 function loadForSign_(id, t) {
   let x = null;
   try { x = loadRec_(id); } catch (err) {}
+  if (x && t && x.rec.token !== t && (x.rec.oldTokens || []).indexOf(t) >= 0)
+    throw new Error('ההסכם עודכן אחרי שהקישור הזה נשלח. בקשו מהשולח את הקישור החדש.');
   if (!x || !t || x.rec.token !== t) throw new Error('הקישור לא תקין או שההסכם בוטל');
   return x;
 }
@@ -620,7 +653,7 @@ function getSign(id, t) {
   const rec = x.rec;
   const s = settings_();
   const out = JSON.parse(JSON.stringify(rec));
-  delete out.token; delete out.batches;
+  delete out.token; delete out.batches; delete out.oldTokens;
   out.ownerSig = '';
   if (s.sigFileId) { try { out.ownerSig = fileToDataUrl_(s.sigFileId); } catch (err) {} }
   out.photoCount = rec.photoCount || 0;
