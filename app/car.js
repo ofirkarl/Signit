@@ -513,7 +513,7 @@ async function createNow(){
       toast(up.sent>=photos.length?'כל התמונות הועלו':'ההעלאה נקטעה שוב. אפשר לנסות שוב')}};
     bindUp();
     $('#copyL').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(url);toast('הקישור הועתק')};
-    $('#doneM').onclick=async()=>{md.style.display='none';NEW=null;OW.tab='list';OW.contracts=await run('listContracts',BOOT.k);ownerRender()};
+    $('#doneM').onclick=async()=>{md.style.display='none';NEW=null;OW.tab='list';busy('טוען את הרשימה…');await reloadList();busy(false);ownerRender()};
   }catch(e){busy(false);toast('שגיאה: '+e.message)}
 }
 
@@ -521,6 +521,8 @@ async function createNow(){
    מנה שנכשלה נשלחת שוב עד 3 פעמים. השרת מדלג על מה שכבר שמר, כך שאין כפילויות.
    בזמן ההעלאה המסך נשאר דלוק (Wake Lock), כי מסך שנכבה עוצר את החיבור.
    מחזיר {n: כמה תמונות שמורות בהסכם, sent: כמה מהרשימה הועלו}. בכישלון סופי, השגיאה נושאת את אותו מצב ב-e.up. */
+/* טעינת רשימת ההסכמים. בשגיאה נשארת הרשימה הקודמת ומוצגת הודעה (ולא מסך "רגע…" שנתקע). full: בנייה מחדש בשרת. */
+async function reloadList(full){try{OW.contracts=await run('listContracts',BOOT.k,!!full);return true}catch(e){toast('הרשימה לא נטענה: '+e.message);return false}}
 async function wakeOn(){try{return navigator.wakeLock?await navigator.wakeLock.request('screen'):null}catch(e){return null}}
 const wakeOff=w=>{try{w&&w.release()}catch(e){}};
 async function sendPhotos(id,have,photos){
@@ -555,7 +557,7 @@ function photosModal(x){
         <div id="shareArea"><button class="btn main" id="mkShare" ${x.photoCount?'':'disabled'}>הכנת קישור לשיתוף</button></div>
       </div>
     </div>`;
-    $('#closeM').onclick=async()=>{md.style.display='none';OW.contracts=await run('listContracts',BOOT.k);renderList()};
+    $('#closeM').onclick=async()=>{md.style.display='none';await reloadList();renderList()};
     $('#addPh').onchange=async e=>{
       const fs=[...e.target.files];if(!fs.length)return;
       let bad=0,stop=false;const onStop=()=>{stop=true},list=[];
@@ -601,8 +603,10 @@ function renderList(){
     <button class="btn ghost small" id="refresh">רענון</button>
     ${OW.folderUrl?`<a class="btn ghost small" href="${OW.folderUrl}" target="_blank">תיקיית ההסכמים ב-Drive</a>`:''}`);
   ROOT.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(b.dataset.copy);toast('הקישור הועתק')});
-  ROOT.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('לבטל את ההסכם? הקישור שנשלח יפסיק לעבוד.'))return;busy();OW.contracts=await run('deleteContract',BOOT.k,b.dataset.del);busy(false);renderList()});
-  $('#refresh').onclick=async()=>{busy();OW.contracts=await run('listContracts',BOOT.k);busy(false);renderList()};
+  ROOT.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('לבטל את ההסכם? הקישור שנשלח יפסיק לעבוד.'))return;
+    busy('מבטל את ההסכם…');try{OW.contracts=await run('deleteContract',BOOT.k,b.dataset.del);busy(false);renderList();toast('ההסכם בוטל')}catch(e){busy(false);toast('הביטול לא הצליח: '+e.message)}});
+  // "רענון" בונה מחדש את אינדקס ההסכמים בשרת מכל הקבצים (איטי יותר, ומתקן רשימה שלא מעודכנת)
+  $('#refresh').onclick=async()=>{busy('מרענן את הרשימה…');await reloadList(true);busy(false);renderList()};
   ROOT.querySelectorAll('[data-wa]').forEach(b=>b.onclick=()=>sendPdfWa(OW.contracts.find(c=>c.id===b.dataset.wa)));
   ROOT.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>photosModal(OW.contracts.find(c=>c.id===b.dataset.ph)));
 }

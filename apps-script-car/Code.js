@@ -76,12 +76,12 @@ function getPdf(k, id) {
 function markWaSent(k, id) {
   checkKey_(k);
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(30000);
   try {
     const x = loadRec_(id);
     x.rec.waSent = true;
     x.rec.waSentAt = new Date().toISOString();
-    writeJson_(x.f.data, 'c_' + id + '.json', x.rec);
+    writeRec_(x); indexPut_(x.rec);
   } finally { lock.releaseLock(); }
   return listContracts(k);
 }
@@ -121,7 +121,7 @@ function listCustomers(k) { checkKey_(k); return customers_(); }
 function deleteCustomer(k, key) {
   checkKey_(k);
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(30000);
   try {
     const f = folders_();
     writeJson_(f.data, 'customers.json', customers_(f).filter(x => x.key !== key));
@@ -134,7 +134,8 @@ function ping(k) {
   return { app: 'Signit Car', email: Session.getEffectiveUser().getEmail() };
 }
 
-function appUrl_() { return ScriptApp.getService().getUrl(); }
+let APPURL_ = null;
+function appUrl_() { return APPURL_ || (APPURL_ = ScriptApp.getService().getUrl()); }
 
 /* ---------- קישורים למסך החתימה ב-Signit ---------- */
 const SIGNIT_URL = 'https://ofirkarl.github.io/Signit/';
@@ -180,7 +181,9 @@ function checkKey_(k) {
 }
 
 /* ---------- תיקיות ונתונים ---------- */
+let F_ = null;                                         // התיקיות, פעם אחת בכל בקשה
 function folders_() {
+  if (F_) return F_;
   let rootId = PROPS.getProperty('ROOT_ID');
   let root;
   try { root = rootId && DriveApp.getFolderById(rootId); } catch (err) { root = null; }
@@ -195,7 +198,66 @@ function folders_() {
     PROPS.setProperty(prop, f.getId());
     return f;
   };
-  return { root: root, data: sub('DATA_ID', 'נתוני מערכת (לא לגעת)'), signed: sub('SIGNED_ID', 'הסכמים חתומים') };
+  F_ = { root: root, data: sub('DATA_ID', 'נתוני מערכת (לא לגעת)'), signed: sub('SIGNED_ID', 'הסכמים חתומים') };
+  return F_;
+}
+
+/* ---------- קבצי ההסכמים ואינדקס ההסכמים (מהירות) ----------
+   כל הסכם הוא c_<id>.json בתיקיית הנתונים. מזהה הקובץ נשמר ב-Script Property בשם C_<id>,
+   כך שלא מחפשים אותו לפי שם (חיפוש שהולך ונהיה איטי ככל שיש יותר הסכמים).
+   contracts.json מחזיק תקציר של כל ההסכמים, כדי שרשימת ההסכמים תיקרא מקובץ אחד.
+   כל שינוי בו נעשה בתוך הנעילה (LockService). "רענון" ברשימה בונה אותו מחדש מהקבצים. */
+function recFile_(id) {
+  const fid = PROPS.getProperty('C_' + id);
+  if (fid) {
+    try { const file = DriveApp.getFileById(fid); if (!file.isTrashed()) return file; } catch (err) {}
+  }
+  const it = folders_().data.getFilesByName('c_' + id + '.json');
+  if (!it.hasNext()) return null;
+  const file = it.next();
+  PROPS.setProperty('C_' + id, file.getId());
+  return file;
+}
+function writeRec_(x) { x.file.setContent(JSON.stringify(x.rec)); }
+function summary_(r) {
+  return {
+    id: r.id, token: r.token, type: r.type, to: r.f.to, from: r.f.from, until: r.f.until, phone: r.f.phone,
+    status: r.status, createdAt: r.createdAt, signedAt: r.signedAt || '',
+    signer: r.signer ? r.signer.name : '', pdfUrl: r.pdfUrl || '', photoCount: r.photoCount || 0, folderId: r.folderId || '',
+    deliver: r.signer ? (r.signer.deliver || '') : '', waPhone: r.signer ? (r.signer.waPhone || '') : '', waSent: !!r.waSent
+  };
+}
+function indexFile_() {
+  const fid = PROPS.getProperty('CIDX_ID');
+  if (fid) { try { const file = DriveApp.getFileById(fid); if (!file.isTrashed()) return file; } catch (err) {} }
+  return null;
+}
+function readIndex_() {
+  const file = indexFile_();
+  if (file) { try { return JSON.parse(file.getBlob().getDataAsString('UTF-8')); } catch (err) {} }
+  return rebuildIndex_();
+}
+function saveIndex_(list) {
+  const body = JSON.stringify(list), file = indexFile_();
+  if (file) file.setContent(body);
+  else PROPS.setProperty('CIDX_ID', folders_().data.createFile('contracts.json', body, 'application/json').getId());
+}
+/* בונה את האינדקס מחדש מכל קבצי ההסכמים (איטי, כמו הרשימה הישנה). רץ בפעם הראשונה וב"רענון". */
+function rebuildIndex_() {
+  const list = [], props = {}, it = folders_().data.getFiles();
+  while (it.hasNext()) {
+    const file = it.next(), m = file.getName().match(/^c_(.+)\.json$/);
+    if (!m) continue;
+    try { list.push(summary_(JSON.parse(file.getBlob().getDataAsString('UTF-8')))); props['C_' + m[1]] = file.getId(); } catch (err) {}
+  }
+  PROPS.setProperties(props);
+  saveIndex_(list);
+  return list;
+}
+function indexPut_(rec) {
+  const list = readIndex_().filter(x => x.id !== rec.id);
+  list.push(summary_(rec));
+  saveIndex_(list);
 }
 
 function readJson_(folder, name) {
@@ -259,14 +321,15 @@ function createContract(k, rec, photos) {
   rec.createdAt = new Date().toISOString();
   rec.photoCount = 0;
   rec.folderId = contractFolder_(rec).getId();
-  writeJson_(f.data, 'c_' + rec.id + '.json', rec);
-  let customers = null;                               // מאגר הלקוחות: תקלה כאן לא מפילה את יצירת ההסכם
+  let customers = null;
   const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
   try {
-    lock.waitLock(20000);
-    customers = upsertCustomer_({ to: rec.f.to, hp: rec.f.hp, phone: rec.f.phone });
-  } catch (err) {
-  } finally { try { lock.releaseLock(); } catch (err) {} }
+    const file = f.data.createFile('c_' + rec.id + '.json', JSON.stringify(rec), 'application/json');
+    PROPS.setProperty('C_' + rec.id, file.getId());
+    indexPut_(rec);
+    try { customers = upsertCustomer_({ to: rec.f.to, hp: rec.f.hp, phone: rec.f.phone }); } catch (err) {} // תקלה במאגר הלקוחות לא מפילה את יצירת ההסכם
+  } finally { lock.releaseLock(); }
   return { id: rec.id, url: signUrl_(rec), customers: customers };
 }
 
@@ -279,28 +342,31 @@ function contractFolder_(rec) {
   rec.folderId = folder.getId();
   return folder;
 }
+/* תיקיית התמונות. המזהה נשמר ב-rec.photosFolderId (נכתב לקובץ בפעם הבאה שהקורא שומר את ההסכם). */
 function photosFolder_(rec) {
+  if (rec.photosFolderId) { try { return DriveApp.getFolderById(rec.photosFolderId); } catch (err) {} }
   const parent = contractFolder_(rec);
   const it = parent.getFoldersByName('תמונות הרכב');
-  return it.hasNext() ? it.next() : parent.createFolder('תמונות הרכב');
+  const folder = it.hasNext() ? it.next() : parent.createFolder('תמונות הרכב');
+  rec.photosFolderId = folder.getId();
+  return folder;
 }
 function loadRec_(id) {
-  const f = folders_();
-  const rec = readJson_(f.data, 'c_' + id + '.json');
-  if (!rec) throw new Error('ההסכם לא נמצא');
-  return { f: f, rec: rec };
+  const file = recFile_(String(id || ''));
+  if (!file) throw new Error('ההסכם לא נמצא. ייתכן שהוא בוטל');
+  return { f: folders_(), file: file, rec: JSON.parse(file.getBlob().getDataAsString('UTF-8')) };
 }
 
 function uploadPhoto(k, id, dataUrl) {
   checkKey_(k);
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(30000);
   try {
     const x = loadRec_(id);
     const n = (x.rec.photoCount || 0) + 1;
     photosFolder_(x.rec).createFile(dataUrlToBlob_(dataUrl, 'רכב ' + String(n).padStart(2, '0') + '.jpg'));
     x.rec.photoCount = n;
-    writeJson_(x.f.data, 'c_' + id + '.json', x.rec);
+    writeRec_(x); indexPut_(x.rec);
     return n;
   } finally { lock.releaseLock(); }
 }
@@ -325,7 +391,7 @@ function uploadPhotos(k, id, from, list) {
       });
     } finally {
       x.rec.photoCount = n;
-      writeJson_(x.f.data, 'c_' + id + '.json', x.rec);
+      writeRec_(x); indexPut_(x.rec);
     }
     return n;
   } finally { lock.releaseLock(); }
@@ -333,11 +399,15 @@ function uploadPhotos(k, id, from, list) {
 
 function sharePhotos(k, id) {
   checkKey_(k);
-  const x = loadRec_(id);
-  const folder = photosFolder_(x.rec);
-  folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  writeJson_(x.f.data, 'c_' + id + '.json', x.rec);
-  return folder.getUrl();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const x = loadRec_(id);
+    const folder = photosFolder_(x.rec);
+    folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    writeRec_(x);
+    return folder.getUrl();
+  } finally { lock.releaseLock(); }
 }
 
 /* קבצים קבועים: תמונות תקריב של נזקים, רישיון רכב וכו' */
@@ -352,10 +422,11 @@ function uploadAsset(k, dataUrl) {
 function listPhotos(id, t) {
   const x = loadForSign_(id, t);
   if (!x.rec.folderId) return [];
-  const it = DriveApp.getFolderById(x.rec.folderId).getFoldersByName('תמונות הרכב');
-  if (!it.hasNext()) return [];
+  let folder = null;
+  if (x.rec.photosFolderId) { try { folder = DriveApp.getFolderById(x.rec.photosFolderId); } catch (err) {} }
+  if (!folder) { const it = DriveApp.getFolderById(x.rec.folderId).getFoldersByName('תמונות הרכב'); if (!it.hasNext()) return []; folder = it.next(); }
   const files = [];
-  const fi = it.next().getFiles();
+  const fi = folder.getFiles();
   while (fi.hasNext()) { const f = fi.next(); files.push({ id: f.getId(), name: f.getName() }); }
   files.sort((a, b) => a.name < b.name ? -1 : 1);
   return files.map(f => f.id);
@@ -381,44 +452,51 @@ function getImage(id, t, fileId, thumb) {
   return 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes());
 }
 
-function listContracts(k) {
+/* רשימת ההסכמים מהאינדקס (קובץ אחד). full=true ("רענון") בונה את האינדקס מחדש מכל הקבצים. */
+function listContracts(k, full) {
   checkKey_(k);
-  const f = folders_();
-  const out = [];
-  const it = f.data.getFiles();
-  while (it.hasNext()) {
-    const file = it.next();
-    if (!/^c_.*\.json$/.test(file.getName())) continue;
-    try {
-      const r = JSON.parse(file.getBlob().getDataAsString('UTF-8'));
-      out.push({
-        id: r.id, type: r.type, to: r.f.to, from: r.f.from, until: r.f.until, phone: r.f.phone,
-        status: r.status, createdAt: r.createdAt, signedAt: r.signedAt || '',
-        signer: r.signer ? r.signer.name : '', pdfUrl: r.pdfUrl || '',
-        photoCount: r.photoCount || 0, folderUrl: r.folderId ? 'https://drive.google.com/drive/folders/' + r.folderId : '',
-        url: signUrl_(r),
-        deliver: r.signer ? (r.signer.deliver || '') : '', waPhone: r.signer ? (r.signer.waPhone || '') : '', waSent: !!r.waSent
-      });
-    } catch (err) {}
-  }
-  out.sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1));
-  return out;
+  let list;
+  if (full) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try { list = rebuildIndex_(); } finally { lock.releaseLock(); }
+  } else list = readIndex_();
+  return listOut_(list);
+}
+function listOut_(list) {
+  return list.map(r => {
+    const o = Object.assign({}, r);
+    o.url = signUrl_(r);
+    o.folderUrl = r.folderId ? 'https://drive.google.com/drive/folders/' + r.folderId : '';
+    delete o.token; delete o.folderId;
+    return o;
+  }).sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1));
 }
 
-function deleteContract(k, id) {
+/* ביטול הסכם אחד או כמה (מערך מזהים). קובץ הנתונים עובר לפח, ותיקיית ההסכם עם התמונות נשארת ב-Drive. */
+function deleteContract(k, ids) {
   checkKey_(k);
-  const f = folders_();
-  const it = f.data.getFilesByName('c_' + id + '.json');
-  while (it.hasNext()) it.next().setTrashed(true);
-  return listContracts(k);
+  ids = (Array.isArray(ids) ? ids : [ids]).map(String).filter(Boolean).slice(0, 200);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    ids.forEach(id => {
+      const file = recFile_(id);
+      if (file) file.setTrashed(true);
+      PROPS.deleteProperty('C_' + id);
+    });
+    const list = readIndex_().filter(x => ids.indexOf(x.id) < 0);
+    saveIndex_(list);
+    return listOut_(list);
+  } finally { lock.releaseLock(); }
 }
 
 /* ---------- הלקוח ---------- */
 function loadForSign_(id, t) {
-  const f = folders_();
-  const rec = readJson_(f.data, 'c_' + id + '.json');
-  if (!rec || rec.token !== t) throw new Error('הקישור לא תקין או שההסכם בוטל');
-  return { f: f, rec: rec };
+  let x = null;
+  try { x = loadRec_(id); } catch (err) {}
+  if (!x || !t || x.rec.token !== t) throw new Error('הקישור לא תקין או שההסכם בוטל');
+  return x;
 }
 
 function getSign(id, t) {
@@ -439,7 +517,7 @@ function getSign(id, t) {
 
 function submitSign(id, t, payload) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(30000);
   try {
     const x = loadForSign_(id, t);
     const rec = x.rec;
@@ -472,7 +550,7 @@ function submitSign(id, t, payload) {
     rec.pdfId = file.getId();
     rec.pdfUrl = file.getUrl();
     if (deliver === 'whatsapp') rec.waSent = false;
-    writeJson_(x.f.data, 'c_' + rec.id + '.json', rec);
+    writeRec_(x); indexPut_(rec);
     try {                                             // פרטי החותם נשמרים אצל הלקוח (כבר בתוך הנעילה)
       upsertCustomer_({ to: rec.f.to, hp: rec.f.hp, signer: { name: payload.name, idnum: payload.idnum, email: payload.email || '', waPhone: waPhone } });
     } catch (err) {}
