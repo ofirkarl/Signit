@@ -371,8 +371,10 @@ function uploadPhoto(k, id, dataUrl) {
   } finally { lock.releaseLock(); }
 }
 
-/* כמה תמונות בבקשה אחת. from = מספר התמונות שהלקוח חושב שכבר שמורות בהסכם לפני המנה הזו.
-   אם מנה נשלחה שוב אחרי ניתוק (והשרת כבר שמר חלק ממנה), מדלגים על מה שכבר נשמר, כך שאין כפילויות. */
+/* כמה תמונות בבקשה אחת. אם מנה נשלחה שוב אחרי ניתוק (והשרת כבר שמר חלק ממנה), מדלגים על מה שכבר נשמר, כך שאין כפילויות.
+   from יכול להיות:
+   - מחרוזת: מזהה קבוע של המנה (מתור ההעלאה ברקע). השרת זוכר ב-rec.batches כמה תמונות מכל מנה שמר (30 המנות האחרונות).
+   - מספר: כמה תמונות הלקוח חושב שכבר שמורות בהסכם לפני המנה (העלאה ישירה, בלי תור). */
 function uploadPhotos(k, id, from, list) {
   checkKey_(k);
   const lock = LockService.getScriptLock();
@@ -380,17 +382,25 @@ function uploadPhotos(k, id, from, list) {
   try {
     const x = loadRec_(id);
     let n = x.rec.photoCount || 0;
-    const skip = Math.max(0, n - (Number(from) || 0));
+    const bid = typeof from === 'string' ? from.slice(0, 40) : '';
+    const done = x.rec.batches || {};
+    const skip = bid ? (done[bid] || 0) : Math.max(0, n - (Number(from) || 0));
     const todo = (list || []).slice(skip);
     if (!todo.length) return n;
     const folder = photosFolder_(x.rec);
+    let saved = 0;
     try {
       todo.forEach(d => {
         folder.createFile(dataUrlToBlob_(d, 'רכב ' + String(n + 1).padStart(2, '0') + '.jpg'));
-        n++;
+        n++; saved++;
       });
     } finally {
       x.rec.photoCount = n;
+      if (bid) {
+        delete done[bid]; done[bid] = skip + saved;
+        const ks = Object.keys(done); while (ks.length > 30) delete done[ks.shift()];
+        x.rec.batches = done;
+      }
       writeRec_(x); indexPut_(x.rec);
     }
     return n;
@@ -504,7 +514,7 @@ function getSign(id, t) {
   const rec = x.rec;
   const s = settings_();
   const out = JSON.parse(JSON.stringify(rec));
-  delete out.token;
+  delete out.token; delete out.batches;
   out.ownerSig = '';
   if (s.sigFileId) { try { out.ownerSig = fileToDataUrl_(s.sigFileId); } catch (err) {} }
   out.photoCount = rec.photoCount || 0;

@@ -88,3 +88,6 @@ details summary{cursor:pointer;font-weight:700}
 .sugg button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:right;border:0;border-bottom:1px solid var(--line);background:#fff;padding:11px 12px;font:inherit;color:var(--ink)}
 .sugg button:last-child{border-bottom:0}
 .sugg small{color:var(--muted)}
+
+/* פס התקדמות של העלאת התמונות ברקע (שלב 13) */
+.qbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:40;background:#1B2430;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:700;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.18)}

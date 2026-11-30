@@ -12,7 +12,7 @@ const CAR_IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAj8AAALiBAMAAADEI
 function mount(host, cfg) {
   attach(host);
   BOOT = { mode: 'owner', k: cfg.k, url: cfg.url };
-  ownerStart();
+  ownerStart().then(pump);
 }
 /* sign(host, {url, id, t}): shows the signing screen for one agreement (the customer's link). */
 function sign(host, cfg) {
@@ -24,7 +24,7 @@ function attach(host) {
   if (!ROOT) {
     ROOT = host.attachShadow({ mode: 'open' });
     ROOT.innerHTML = '<link rel="stylesheet" href="app/car.css">' +
-      '<div id="app"></div><div class="toast" id="toast"></div>' +
+      '<div id="app"></div><div class="toast" id="toast"></div><div class="qbar hidden" id="qbar"></div>' +
       '<div class="overlay" id="busy"><div><div id="busyTxt" style="white-space:pre-line">רגע…</div><button class="btn ghost small hidden" id="busyStop" style="margin-top:14px;color:#fff;border-color:#fff">עצירה</button></div></div><div class="modal" id="modal"></div>' +
       '<img id="carImg" class="hidden" alt="" src="' + CAR_IMG + '">';
   }
@@ -491,16 +491,19 @@ async function createNow(){
   try{
     const r=await run('createContract',BOOT.k,rec,[]);const url=signitLink(r.url);
     if(r.customers)OW.customers=r.customers;
-    // ההסכם כבר נוצר. גם אם ההעלאה נקטעת, מציגים את הקישור ומאפשרים להמשיך את ההעלאה מאותה נקודה.
-    let up={n:0,sent:0};
-    try{up=await sendPhotos(r.id,0,photos)}catch(e){up=e.up||up}
+    // הקישור מוצג מיד. התמונות נכנסות לתור בטלפון ועולות ברקע (pump).
+    // רק אם אי אפשר לשמור בטלפון (IndexedDB חסום), מעלים כמו קודם ומחכים, עם "המשך העלאה" אם זה נקטע.
+    let up={n:0,sent:photos.length},queued=false;
+    if(photos.length){try{await enqueue(r.id,n.to,photos);queued=true;pump()}catch(e){}
+      if(!queued){up={n:0,sent:0};try{up=await sendPhotos(r.id,0,photos)}catch(e){up=e.up||up}}}
     busy(false);
     const s=OW.settings;const msg=fill(s.waText||DEFAULT_SETTINGS.waText,{'קישור':url,'שם':s.ownerName||''});
     const md=$('#modal');
     const upBox=()=>up.sent>=photos.length?'':`<div class="card" id="upBox" style="text-align:right;border:2px solid #E0A100"><b>ההעלאה נקטעה: הועלו ${up.sent} מתוך ${photos.length} תמונות.</b>
       <p class="hint" style="margin-top:6px">הקישור כבר תקין. כדאי להשלים את התמונות לפני השליחה, כשיש קליטה טובה.</p>
       <button class="btn main" id="resumeUp">המשך העלאה (${photos.length-up.sent} תמונות)</button></div>`;
-    md.innerHTML=`<div class="wrap center"><div class="big-ok">✓</div><h1>הקישור מוכן</h1><p class="sub">הסכם ל${esc(n.to)} · ${esc(rec.f.fromTxt)}</p><div id="upSlot">${upBox()}</div>
+    md.innerHTML=`<div class="wrap center"><div class="big-ok">✓</div><h1>הקישור מוכן</h1><p class="sub">הסכם ל${esc(n.to)} · ${esc(rec.f.fromTxt)}</p>${queued?`<div class="card" style="text-align:right"><b>${photos.length} תמונות עולות ברקע.</b>
+      <p class="hint" style="margin:6px 0 0">אפשר לשלוח את הקישור כבר עכשיו. ההתקדמות מופיעה בתחתית המסך וברשימת ההסכמים. אם המסך כבה או ש־Signit נסגר, ההעלאה תמשיך כשתפתחו אותו שוב.</p></div>`:''}<div id="upSlot">${upBox()}</div>
       <a class="btn wa" href="${waLink(n.phone,msg)}" target="_blank" rel="noopener">שליחה בוואטסאפ</a>
       <div style="height:10px"></div><button class="btn ghost" id="copyL" style="width:100%">העתקת הקישור</button>
       <p class="linkbox" style="margin-top:12px">${esc(url)}</p>
@@ -517,14 +520,14 @@ async function createNow(){
   }catch(e){busy(false);toast('שגיאה: '+e.message)}
 }
 
-/* העלאת תמונות במנות (עד 6 תמונות או כ־3MB בבקשה), כי כל בקשה ל-Apps Script לוקחת כמה שניות גם כשהיא קטנה.
-   מנה שנכשלה נשלחת שוב עד 3 פעמים. השרת מדלג על מה שכבר שמר, כך שאין כפילויות.
-   בזמן ההעלאה המסך נשאר דלוק (Wake Lock), כי מסך שנכבה עוצר את החיבור.
-   מחזיר {n: כמה תמונות שמורות בהסכם, sent: כמה מהרשימה הועלו}. בכישלון סופי, השגיאה נושאת את אותו מצב ב-e.up. */
 /* טעינת רשימת ההסכמים. בשגיאה נשארת הרשימה הקודמת ומוצגת הודעה (ולא מסך "רגע…" שנתקע). full: בנייה מחדש בשרת. */
 async function reloadList(full){try{OW.contracts=await run('listContracts',BOOT.k,!!full);return true}catch(e){toast('הרשימה לא נטענה: '+e.message);return false}}
 async function wakeOn(){try{return navigator.wakeLock?await navigator.wakeLock.request('screen'):null}catch(e){return null}}
 const wakeOff=w=>{try{w&&w.release()}catch(e){}};
+/* העלאת תמונות במנות (עד 6 תמונות או כ־3MB בבקשה), כי כל בקשה ל-Apps Script לוקחת כמה שניות גם כשהיא קטנה.
+   מנה שנכשלה נשלחת שוב עד 3 פעמים. השרת מדלג על מה שכבר שמר, כך שאין כפילויות.
+   בזמן ההעלאה המסך נשאר דלוק (Wake Lock), כי מסך שנכבה עוצר את החיבור.
+   מחזיר {n: כמה תמונות שמורות בהסכם, sent: כמה מהרשימה הועלו}. בכישלון סופי, השגיאה נושאת את אותו מצב ב-e.up. */
 async function sendPhotos(id,have,photos){
   const st={n:have||0,sent:0},total=photos.length,wl=await wakeOn();
   try{
@@ -542,6 +545,74 @@ async function sendPhotos(id,have,photos){
   }finally{wakeOff(wl)}
   return st;
 }
+
+/* ================= תור העלאת תמונות (שלב 13) =================
+   הקישור נוצר מיד, והתמונות (כבר מוקטנות ל-JPEG) נשמרות בטלפון ב-IndexedDB ועולות ברקע כל עוד Signit פתוח.
+   אם המסך כבה או שהאפליקציה נסגרה, ההעלאה ממשיכה מאותה נקודה כשחוזרים (גם ממסך הבית: index.html קורא ל-SignitCar.resume).
+   מבנה: jobs = {id, uid, to, sent, total}, ph = מפתח "<id>|<מספר>" -> data URL.
+   כל מנה נשלחת עם מזהה קבוע ("<uid>:<sent>"), והשרת זוכר כמה תמונות מכל מנה כבר שמר, כך ששליחה חוזרת לא יוצרת כפילויות. */
+const QFLAG='signit_car_q';
+let qdbP=null,pumping=false,QS={},qErr='';
+const qkey=(id,i)=>id+'|'+String(i).padStart(5,'0');
+const qFlag=on=>{try{on?localStorage.setItem(QFLAG,'1'):localStorage.removeItem(QFLAG)}catch(e){}};
+const qdb=()=>qdbP||(qdbP=new Promise((res,rej)=>{const r=indexedDB.open('signitcar',1);
+  r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('jobs',{keyPath:'id'});d.createObjectStore('ph')};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>{qdbP=null;rej(r.error)}}));
+function qtx(mode,fn){return qdb().then(d=>new Promise((res,rej)=>{const t=d.transaction(['jobs','ph'],mode);let out;
+  fn(t.objectStore('jobs'),t.objectStore('ph'),v=>{out=v});t.oncomplete=()=>res(out);t.onerror=t.onabort=()=>rej(t.error||new Error('IndexedDB'))}))}
+/* מוסיף תמונות לתור של הסכם (אם כבר יש תור להסכם הזה, הן נוספות בסופו) */
+function enqueue(id,to,photos){
+  return qtx('readwrite',(J,P)=>{J.get(id).onsuccess=e=>{
+    const j=e.target.result||{id,uid:Math.random().toString(36).slice(2,10),to:to||'',sent:0,total:0};
+    photos.forEach((p,i)=>P.put(p,qkey(id,j.total+i)));j.total+=photos.length;J.put(j)}}).then(()=>{qFlag(true)});
+}
+const qJobs=()=>qtx('readonly',(J,P,set)=>{J.getAll().onsuccess=e=>set(e.target.result||[])});
+/* המנה הבאה של הסכם: עד 6 תמונות או כ-4MB */
+const qBatch=j=>qtx('readonly',(J,P,set)=>{P.getAll(IDBKeyRange.bound(qkey(j.id,j.sent),qkey(j.id,j.total-1)),6).onsuccess=e=>{
+  const all=e.target.result||[],out=[];let size=0;for(const d of all){if(out.length&&size+d.length>=4e6)break;out.push(d);size+=d.length}set(out)}});
+const qDone=(j,k)=>qtx('readwrite',(J,P)=>{for(let i=j.sent;i<j.sent+k;i++)P.delete(qkey(j.id,i));j.sent+=k;
+  if(j.sent>=j.total)J.delete(j.id);else J.put(j)});
+const qDrop=id=>qtx('readwrite',(J,P)=>{J.delete(id);P.delete(IDBKeyRange.bound(qkey(id,0),qkey(id,99999)))});
+/* מצב ההעלאה על המסך: פס בתחתית המסך ושורה בכל הסכם ברשימה */
+function qUI(){
+  if(!ROOT)return;const bar=$('#qbar');if(!bar)return;
+  const L=Object.values(QS).filter(j=>j.sent<j.total);
+  ROOT.querySelectorAll('[data-qp]').forEach(e=>{const j=QS[e.dataset.qp];e.textContent=j&&j.sent<j.total?`עולות תמונות: ${j.sent} מתוך ${j.total}`:''});
+  if(!L.length){bar.classList.add('hidden');return}
+  const s=L.reduce((a,j)=>a+j.sent,0),t=L.reduce((a,j)=>a+j.total,0);
+  bar.textContent=`עולות תמונות: ${s} מתוך ${t}${L.length===1&&L[0].to?' · '+L[0].to:''}${qErr?' · ממתין לחיבור, מנסה שוב':''}`;
+  bar.classList.remove('hidden');
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* מעלה את מה שבתור, מנה אחרי מנה, כל עוד הדף מוצג. בשגיאה מחכה ומנסה שוב. */
+async function pump(){
+  if(pumping||!BOOT.k||!window.indexedDB)return;pumping=true;let wl=null,did=false;
+  try{
+    for(;;){
+      const jobs=await qJobs();QS={};jobs.forEach(j=>QS[j.id]=j);qUI();
+      if(!jobs.length){qFlag(false);break}
+      if(document.hidden)break;
+      if(!wl)wl=await wakeOn();
+      const j=jobs[0],part=await qBatch(j);
+      if(!part.length){await qDone(j,j.total-j.sent);continue}
+      try{
+        const n=await run('uploadPhotos',BOOT.k,j.id,j.uid+':'+j.sent,part);
+        qErr='';did=true;await qDone(j,part.length);
+        const c=(OW.contracts||[]).find(x=>x.id===j.id);if(c)c.photoCount=n;
+      }catch(e){
+        if(/לא נמצא/.test(e.message||'')){await qDrop(j.id);if(ROOT)toast('ההסכם בוטל, התמונות שלו לא יועלו');continue}
+        qErr=e.message||'שגיאה';qUI();await sleep(15000);if(document.hidden)break;
+      }
+    }
+  }catch(e){qErr=e.message||'';qUI()}
+  finally{wakeOff(wl);pumping=false}
+  if(did&&!Object.keys(QS).length&&ROOT){toast('כל התמונות עלו');qUI()}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pump()});
+window.addEventListener('online',()=>pump());
+/* resume({url,k}): ממשיך העלאה שנעצרה בלי לפתוח את מסך הרכב (נקרא ממסך הבית) */
+function resume(cfg){if(!BOOT.k)BOOT={mode:'owner',k:cfg.k,url:cfg.url};pump()}
+
 function photosModal(x){
   const md=$('#modal');
   const draw=()=>{
@@ -562,6 +633,9 @@ function photosModal(x){
       const fs=[...e.target.files];if(!fs.length)return;
       let bad=0,stop=false;const onStop=()=>{stop=true},list=[];
       try{for(let i=0;i<fs.length&&!stop;i++){busy(`מכין תמונות… ${i+1}/${fs.length}`,onStop);const d=await compress(fs[i],2000,.82);if(d)list.push(d);else bad++}
+        if(!list.length){busy(false);if(bad)toast(`${bad} תמונות לא נטענו ודולגו`);return}
+        let queued=false;try{await enqueue(x.id,x.to,list);queued=true}catch(e){}
+        if(queued){busy(false);pump();toast(`${list.length} תמונות עולות ברקע${bad?`. ${bad} לא נטענו ודולגו`:''}`);md.style.display='none';renderList();return}
         const st=await sendPhotos(x.id,x.photoCount||0,list);x.photoCount=st.n;busy(false);toast(bad?`נשמרו. ${bad} תמונות לא נטענו ודולגו`:'התמונות נשמרו');draw()}
       catch(err){busy(false);if(err.up)x.photoCount=err.up.n;toast(err.up?`ההעלאה נקטעה: הועלו ${err.up.sent} מתוך ${list.length}. אפשר להוסיף את השאר שוב`:'שגיאה: '+err.message);draw()}
     };
@@ -589,6 +663,7 @@ function renderList(){
       <div class="sub">${x.type==='monthly'?'חודשי':'יומי'} · ${esc(dmyShort(x.from))}${x.until&&x.until!==x.from?' – '+esc(dmyShort(x.until)):''}</div>
       ${x.status==='signed'?`<div class="sub">נחתם ע"י ${esc(x.signer)} · ${new Date(x.signedAt).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}</div>`:''}
       ${x.status==='signed'&&x.deliver==='whatsapp'?`<div class="sub" style="color:${x.waSent?'var(--ok)':'#8A6500'};font-weight:700">${x.waSent?'ההסכם נשלח ללקוח בוואטסאפ':'הלקוח ביקש לקבל את ההסכם בוואטסאפ: '+esc(x.waPhone)}</div>`:''}
+      <div class="sub" data-qp="${x.id}" style="color:#8A6500;font-weight:700"></div>
       <div class="acts">
         <button class="btn ghost small" data-ph="${x.id}">תמונות${x.photoCount?` (${x.photoCount})`:''}</button>
         ${x.status==='signed'?`${x.deliver==='whatsapp'?`<button class="btn ${x.waSent?'ghost':'wa'} small" data-wa="${x.id}" style="width:auto">${x.waSent?'שליחה שוב בוואטסאפ':'שליחת ה־PDF בוואטסאפ'}</button>`:''}
@@ -602,6 +677,7 @@ function renderList(){
     </div>`).join(''):'<p class="center sub">עוד אין הסכמים. ההסכם הראשון יופיע כאן.</p>'}</div>
     <button class="btn ghost small" id="refresh">רענון</button>
     ${OW.folderUrl?`<a class="btn ghost small" href="${OW.folderUrl}" target="_blank">תיקיית ההסכמים ב-Drive</a>`:''}`);
+  qUI();
   ROOT.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(b.dataset.copy);toast('הקישור הועתק')});
   ROOT.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('לבטל את ההסכם? הקישור שנשלח יפסיק לעבוד.'))return;
     busy('מבטל את ההסכם…');try{OW.contracts=await run('deleteContract',BOOT.k,b.dataset.del);busy(false);renderList();toast('ההסכם בוטל')}catch(e){busy(false);toast('הביטול לא הצליח: '+e.message)}});
@@ -876,5 +952,5 @@ function signedScreen(already){
 
 /* ===================== end of copied UI code ===================== */
 
-window.SignitCar = { mount: mount, sign: sign };
+window.SignitCar = { mount: mount, sign: sign, resume: resume };
 })();

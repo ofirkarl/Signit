@@ -384,7 +384,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-11-30 21:35';
+const BUILD='2026-11-30 22:30';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -1055,6 +1055,8 @@ else if(CARSIGN){document.body.classList.add('carsign');history.replaceState({v:
 else{
  const start=(location.hash||'').replace('#','');history.replaceState({v:'home'},'',location.pathname);show('home');
  if(['car','docs','settings'].includes(start))go(start);
+ // תמונות רכב שעוד לא עלו (שלב 13): ממשיכים להעלות ברקע גם בלי לפתוח את מסך הרכב
+ try{const u=carLink();if(u&&start!=='car'&&localStorage.getItem('signit_car_q')){const m=u.match(/^(.*\/exec)\?k=(.+)$/);if(m)loadCarJs().then(()=>window.SignitCar.resume({url:m[1],k:m[2]})).catch(()=>{})}}catch(e){}
  connUI(!!S.srv);if(S.srv)own('ping').then(r=>{S.hasApi=r.hasApiKey;connUI(true,r.email);pullSettings()}).catch(()=>connUI(false));
  if(Q.get('shared')&&'caches' in window){caches.open('sd-shared').then(async c=>{const r=await c.match('./shared-file');if(!r){toast('לא הגיע קובץ מהשיתוף');return}const name=decodeURIComponent(r.headers.get('X-Name')||'מסמך.pdf');const buf=new Uint8Array(await r.arrayBuffer());await c.delete('./shared-file');openBytes(buf,name.replace(/\.pdf$/i,''))}).catch(()=>{})}
  if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(p.files&&p.files.length){const f=await p.files[0].getFile();openFile(f)}});
