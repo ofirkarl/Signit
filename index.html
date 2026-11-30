@@ -41,6 +41,8 @@ button,label[for]{cursor:pointer}
 .wide{width:100%}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 auto}
 .mt{margin-top:12px}
+.selbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.selbar>*{flex:none}
+.selbox{display:flex;align-items:center;flex:none}.selbox input{width:22px;height:22px;margin:0}
 .muted{color:var(--mut);font-size:14px}
 .sec{font-size:14px;color:var(--mut);margin:24px 4px 8px;font-weight:500}
 .fld{display:grid;gap:4px;margin-bottom:12px}
@@ -257,6 +259,7 @@ body.carsign #v-car>.bar{display:none}
   <div id="docsDraft"></div>
   <div class="sec">המסמכים שלי</div>
   <p class="muted" id="docsInfo"></p>
+  <div class="selbar" id="docsSel"></div>
   <ul class="list" id="docsL"></ul>
  </div>
 </section>
@@ -385,7 +388,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-01 02:00';
+const BUILD='2026-12-01 03:00';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -527,15 +530,37 @@ const doneText=a=>['send','drive','dev','share'].filter(k=>a.includes(k)).map(k=
 const fmtD=s=>s?new Date(s).toLocaleDateString('he-IL',{day:'numeric',month:'short'}):'';
 let DOCS=[];
 const norm=n=>String(n||'').replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,80);
-let DRAFT=null,ITEMS=[];
-function rowHtml(it,i){const pill=`<span class="st ${esc(it.status)}">${esc(it.label)}</span>`;
- return `<li class="item" data-i="${i}"><div class="h"><b>${esc(it.name)}</b>${pill}</div><span class="muted">${it.meta}</span><div class="acts mt"><button class="btn1" data-a="view">צפייה</button><button class="btn2" data-a="edit">עריכה מחודשת</button></div></li>`}
+let DRAFT=null,ITEMS=[],DSEL=null; // DSEL: מצב בחירה של כמה מסמכים (Set של מזהים), או null
+function rowHtml(it,i){const pill=`<span class="st ${esc(it.status)}">${esc(it.label)}</span>`,sid=it.srv&&it.srv.id;
+ const box=DSEL&&sid?`<label class="selbox"><input type="checkbox" data-sel="${esc(sid)}" ${DSEL.has(sid)?'checked':''} aria-label="בחירת ${esc(it.name)}"></label>`:'';
+ const acts=DSEL?'':`<div class="acts mt"><button class="btn1" data-a="view">צפייה</button><button class="btn2" data-a="edit">עריכה מחודשת</button>${sid?`<button class="btn2" data-a="cancel">${it.srv.status==='pending'?'ביטול':'מחיקה'}</button>`:''}</div>`;
+ return `<li class="item" data-i="${i}"><div class="h">${box}<b>${esc(it.name)}</b>${pill}</div><span class="muted">${it.meta}</span>${acts}</li>`}
+/* שורת הבחירה מעל הרשימה (שלב 16ב): בחירה של כמה מסמכים, ביטול שלהם, ורענון (בונה את הרשימה מחדש בשרת) */
+function renderSel(){const n=ITEMS.filter(x=>x.srv).length,el=$('#docsSel');if(!n||!S.srv){el.innerHTML='';return}
+ el.innerHTML=DSEL?`<b>נבחרו ${DSEL.size}</b><button class="btn2" data-s="all">${DSEL.size===n?'ניקוי הבחירה':'בחירת הכול'}</button><button class="btn2" data-s="off">סיום בחירה</button>${DSEL.size?`<button class="btn1" data-s="del">ביטול ${DSEL.size===1?'המסמך שנבחר':DSEL.size+' מסמכים'}</button>`:''}`
+  :`<button class="btn2" data-s="on">בחירה של כמה מסמכים</button><button class="btn2" data-s="refresh">רענון</button>`}
+$('#docsSel').addEventListener('click',async e=>{const b=e.target.closest('[data-s]');if(!b)return;const a=b.dataset.s,ids=ITEMS.filter(x=>x.srv).map(x=>x.srv.id);
+ if(a==='on')DSEL=new Set();else if(a==='off')DSEL=null;else if(a==='all')DSEL=DSEL.size===ids.length?new Set():new Set(ids);
+ else if(a==='del'){cancelDocsUI([...DSEL]);return}
+ else if(a==='refresh'){b.disabled=true;b.innerHTML='<span class="spin"></span>';try{DOCS=await own('listDocs',true);ITEMS=DOCS.map(srvItem)}catch(err){toast(errMsg(err))}}
+ renderRows()});
+$('#docsL').addEventListener('change',e=>{const c=e.target.closest('[data-sel]');if(!c||!DSEL)return;c.checked?DSEL.add(c.dataset.sel):DSEL.delete(c.dataset.sel);renderSel()});
+/* ביטול מסמך אחד או כמה: נעלמים מהרשימה מיד, והשרת מסיים ברקע. אם השרת נכשל, הם חוזרים לרשימה. */
+async function cancelDocsUI(ids){const L=ITEMS.filter(x=>x.srv&&ids.includes(x.srv.id));if(!L.length)return;
+ const done=L.filter(x=>x.srv.status!=='pending').length;
+ const msg=(L.length===1?`לבטל את "${L[0].name}"?`:`לבטל ${L.length} מסמכים?`)+
+  '\n\nקישורים לחתימה שנשלחו יפסיקו לעבוד, והתיקיות של המסמכים ב־Drive יעברו לפח של Drive. משם אפשר לשחזר אותן במשך 30 יום.'+
+  (done?`\n\nשימו לב: ${L.length===1?'המסמך הזה כבר חתום':done===1?'אחד המסמכים כבר חתום':done+' מהמסמכים כבר חתומים'}, וגם העותק החתום יעבור לפח.`:'');
+ if(!confirm(msg))return;
+ const before=ITEMS;ITEMS=ITEMS.filter(x=>!(x.srv&&ids.includes(x.srv.id)));DSEL=null;renderRows();
+ toast(L.length===1?'המסמך בוטל':`${L.length} מסמכים בוטלו`);
+ try{DOCS=await own('cancelDocs',ids)}catch(e){ITEMS=before;renderRows();toast('הביטול לא הצליח, המסמכים הוחזרו לרשימה: '+errMsg(e))}}
 function localItem(d){const dn=d.done||[];return{local:true,draft:d,name:d.name,status:dn.includes('send')?'pending':'signed',label:dn.includes('send')?'נשלח לחתימה':'הושלם',
  meta:esc(doneText(dn))+' · '+esc(fmtD(d.doneAt||d.at))}}
 function srvItem(x){return{srv:x,name:x.name,status:x.status,label:STL[x.status]||'',
  meta:(x.to?esc(x.to)+' · ':'')+(x.status==='signed'?'נחתם '+esc(fmtD(x.signedAt))+(x.signer?' על ידי '+esc(x.signer):''):x.status==='self'?'נשמר ב־Drive '+esc(fmtD(x.createdAt)):'נשלח '+esc(fmtD(x.createdAt)))}}
-function renderRows(){$('#docsL').innerHTML=ITEMS.map(rowHtml).join('')}
-async function loadDocs(){const d=await IDB.get();DRAFT=d&&d.bytes?d:null;const fin=!!(DRAFT&&(DRAFT.done||[]).length);
+function renderRows(){$('#docsL').innerHTML=ITEMS.map(rowHtml).join('');renderSel()}
+async function loadDocs(){DSEL=null;const d=await IDB.get();DRAFT=d&&d.bytes?d:null;const fin=!!(DRAFT&&(DRAFT.done||[]).length);
  draftCard($('#docsDraft'),fin?null:DRAFT);const info=$('#docsInfo');
  ITEMS=fin?[localItem(DRAFT)]:[];renderRows();
  if(!S.srv){info.innerHTML=ITEMS.length?'':'כדי לראות כאן מסמכים ששלחת או שמרת, חברו את שרת המסמכים ב<a href="#" data-go="settings">הגדרות</a>.';return}
@@ -550,6 +575,7 @@ async function loadDocs(){const d=await IDB.get();DRAFT=d&&d.bytes?d:null;const 
 async function itemBytes(it){if(it.srv){if(!it.srv._bytes)it.srv._bytes=fromB64((await own('getPdf',it.srv.id)).pdf);return it.srv._bytes}
  if(it.draft.out)return it.draft.out;throw new Error('אין עותק שמור של הקובץ הסופי. פתחו לעריכה מחודשת ושמרו שוב.')}
 $('#docsL').addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const it=ITEMS[b.closest('li').dataset.i];
+ if(b.dataset.a==='cancel'){cancelDocsUI([it.srv.id]);return}
  const t=b.textContent;b.disabled=true;b.innerHTML='<span class="spin"></span>';
  try{if(b.dataset.a==='view')await openViewer(it);
   else if(it.draft)await openBytes(it.draft.bytes,it.draft.name,Object.assign({},it.draft,{done:[],doneAt:0,out:null}));
@@ -1011,7 +1037,7 @@ async function startSigner(){message('טוען את המסמך…','');$('#msgH'
  try{const d=await api('getDoc',Q.get('d'),Q.get('t'));if(d.status==='signed'){message('המסמך הזה כבר נחתם','העותק החתום נמצא אצל השולח. תודה!');return}
   S.note=d.note||'';await openBytes(fromB64(d.pdf),d.name,{fields:(d.fields||[]).map(f=>({...f,id:uid(),other:false,src:'sent',value:f.type==='check'?false:f.type==='date'?today():''}))});
   toast('ממלאים את השדות המסומנים וחותמים. "מילוי שדות" עובר עליהם אחד אחד.')}
- catch(e){const m=errMsg(e);message('לא הצלחתי לפתוח את המסמך',m==='הקישור לא תקין'?'הקישור לא תקין או שפג תוקפו. בקשו מהשולח קישור חדש.':m,[['נסו שוב',()=>location.reload(),true]])}}
+ catch(e){const m=errMsg(e);if(/בוטל/.test(m)){message('המסמך בוטל','השולח ביטל את המסמך, או שהקישור לא תקין. אם צריך לחתום, בקשו ממנו קישור חדש.');return}message('לא הצלחתי לפתוח את המסמך',m==='הקישור לא תקין'?'הקישור לא תקין או שפג תוקפו. בקשו מהשולח קישור חדש.':m,[['נסו שוב',()=>location.reload(),true]])}}
 function submitSigned(){const f=sorted().find(x=>!hasVal(x));if(f){toast('יש עוד שדות למלא לפני השליחה');if(FM!==f.id)openField(f);return}
  busy($('#nextB'),async()=>{const b=await buildPdf();const signer=(S.fields.find(f=>f.type==='name'&&f.value)||{}).value||'';await api('submitSigned',Q.get('d'),Q.get('t'),{pdf:toB64(b),signer});
   message('המסמך נחתם ונשלח. תודה!','עותק חתום נשמר אצל השולח. אפשר לשמור עותק גם לעצמך.',[['שמירת עותק',()=>saveToDevice(b,outName()),true],['שיתוף',()=>shareFile(b,outName())]])})}

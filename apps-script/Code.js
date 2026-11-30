@@ -41,7 +41,7 @@ function doPost(e) {
 const API = {
   ping: ping, getSettings: getSettings, saveSettings: saveSettings, setApiKey: setApiKey,
   createSend: createSend, getDoc: getDoc, submitSigned: submitSigned,
-  saveSigned: saveSigned, listDocs: listDocs, getPdf: getPdf, ask: ask
+  saveSigned: saveSigned, listDocs: listDocs, getPdf: getPdf, ask: ask, cancelDocs: cancelDocs
 };
 
 function json_(o) {
@@ -52,7 +52,9 @@ function checkKey_(k) {
 }
 
 /* ---------- תיקיות ונתונים ---------- */
+let F_ = null;                                         // התיקיות, פעם אחת בכל בקשה
 function folders_() {
+  if (F_) return F_;
   let root;
   try { root = DriveApp.getFolderById(PROPS.getProperty('ROOT_ID')); } catch (err) { root = null; }
   if (!root) { root = DriveApp.createFolder(ROOT_NAME); PROPS.setProperty('ROOT_ID', root.getId()); }
@@ -60,7 +62,67 @@ function folders_() {
     try { const id = PROPS.getProperty(prop); if (id) return DriveApp.getFolderById(id); } catch (err) {}
     const f = root.createFolder(name); PROPS.setProperty(prop, f.getId()); return f;
   };
-  return { root: root, data: sub('DATA_ID', 'נתוני מערכת (לא לגעת)'), docs: sub('DOCS_ID', 'מסמכים') };
+  F_ = { root: root, data: sub('DATA_ID', 'נתוני מערכת (לא לגעת)'), docs: sub('DOCS_ID', 'מסמכים') };
+  return F_;
+}
+
+/* ---------- קבצי המסמכים ואינדקס (שלב 16ב, כמו בשרת הרכב) ----------
+   כל מסמך הוא d_<id>.json בתיקיית הנתונים. מזהה הקובץ נשמר ב-Script Property בשם D_<id>, כך שלא מחפשים לפי שם.
+   docs.json מחזיק תקציר של כל המסמכים, כדי שהרשימה תיקרא מקובץ אחד. כל שינוי בו נעשה בתוך הנעילה.
+   listDocs(k, true) בונה אותו מחדש מכל הקבצים. */
+function recFile_(id) {
+  const fid = PROPS.getProperty('D_' + id);
+  if (fid) { try { const file = DriveApp.getFileById(fid); if (!file.isTrashed()) return file; } catch (err) {} }
+  const it = folders_().data.getFilesByName('d_' + id + '.json');
+  if (!it.hasNext()) return null;
+  const file = it.next();
+  PROPS.setProperty('D_' + id, file.getId());
+  return file;
+}
+function writeRec_(x) { x.file.setContent(JSON.stringify(x.rec)); }
+function createRec_(x) {
+  x.file = x.f.data.createFile('d_' + x.rec.id + '.json', JSON.stringify(x.rec), 'application/json');
+  PROPS.setProperty('D_' + x.rec.id, x.file.getId());
+}
+function summary_(r) {
+  return { id: r.id, token: r.token, name: r.name, status: r.status, to: r.to || '', signer: r.signerName || '',
+    createdAt: r.createdAt, signedAt: r.signedAt || '', folderId: r.folderId || '' };
+}
+function indexFile_() {
+  const fid = PROPS.getProperty('DIDX_ID');
+  if (fid) { try { const file = DriveApp.getFileById(fid); if (!file.isTrashed()) return file; } catch (err) {} }
+  return null;
+}
+function readIndex_() {
+  const file = indexFile_();
+  if (file) { try { return JSON.parse(file.getBlob().getDataAsString('UTF-8')); } catch (err) {} }
+  return rebuildIndex_();
+}
+function saveIndex_(list) {
+  const body = JSON.stringify(list), file = indexFile_();
+  if (file) file.setContent(body);
+  else PROPS.setProperty('DIDX_ID', folders_().data.createFile('docs.json', body, 'application/json').getId());
+}
+function rebuildIndex_() {
+  const list = [], props = {}, it = folders_().data.getFiles();
+  while (it.hasNext()) {
+    const file = it.next(), m = file.getName().match(/^d_(.+)\.json$/);
+    if (!m || file.isTrashed()) continue;
+    try { list.push(summary_(JSON.parse(file.getBlob().getDataAsString('UTF-8')))); props['D_' + m[1]] = file.getId(); } catch (err) {}
+  }
+  PROPS.setProperties(props);
+  saveIndex_(list);
+  return list;
+}
+function indexPut_(rec) {
+  const list = readIndex_().filter(x => x.id !== rec.id);
+  list.push(summary_(rec));
+  saveIndex_(list);
+}
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try { return fn(); } finally { lock.releaseLock(); }
 }
 function readJson_(folder, name) {
   const it = folder.getFilesByName(name);
@@ -74,9 +136,9 @@ function safe_(v) { return String(v || 'מסמך').replace(/[\\/:*?"<>|]/g, ' ')
 function pdfBlob_(b64, name) { return Utilities.newBlob(Utilities.base64Decode(b64), 'application/pdf', safe_(name) + '.pdf'); }
 function stamp_() { return Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd'); }
 function loadRec_(id) {
-  const f = folders_(), rec = readJson_(f.data, 'd_' + id + '.json');
-  if (!rec) throw new Error('המסמך לא נמצא');
-  return { f: f, rec: rec };
+  const file = recFile_(String(id || ''));
+  if (!file) throw new Error('המסמך לא נמצא');
+  return { f: folders_(), file: file, rec: JSON.parse(file.getBlob().getDataAsString('UTF-8')) };
 }
 function newRec_(name, status) {
   const f = folders_();
@@ -117,7 +179,7 @@ function createSend(k, d) {
   x.rec.fields = d.fields || [];
   x.rec.note = String(d.note || '').slice(0, 500);
   x.rec.to = String(d.to || '').slice(0, 80);
-  writeJson_(x.f.data, 'd_' + x.rec.id + '.json', x.rec);
+  withLock_(() => { createRec_(x); indexPut_(x.rec); });
   return { id: x.rec.id, token: x.rec.token };
 }
 
@@ -129,23 +191,45 @@ function saveSigned(k, d) {
   x.rec.signedId = folder.createFile(pdfBlob_(d.pdf, 'חתום - ' + x.rec.name)).getId();
   x.rec.signedAt = x.rec.createdAt;
   if (d.summary) x.rec.summary = d.summary;
-  writeJson_(x.f.data, 'd_' + x.rec.id + '.json', x.rec);
+  withLock_(() => { createRec_(x); indexPut_(x.rec); });
   return { id: x.rec.id, folderUrl: folder.getUrl() };
 }
 
-function listDocs(k) {
+function listDocs(k, full) {
   checkKey_(k);
-  const out = [], it = folders_().data.getFiles();
-  while (it.hasNext()) {
-    const file = it.next(), n = file.getName();
-    if (!/^d_.+\.json$/.test(n)) continue;
-    try {
-      const r = JSON.parse(file.getBlob().getDataAsString('UTF-8'));
-      out.push({ id: r.id, token: r.token, name: r.name, status: r.status, to: r.to || '', signer: r.signerName || '',
-        createdAt: r.createdAt, signedAt: r.signedAt || '', folderUrl: 'https://drive.google.com/drive/folders/' + r.folderId });
-    } catch (err) {}
-  }
-  return out.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const list = full ? withLock_(rebuildIndex_) : readIndex_();
+  return listOut_(list);
+}
+function listOut_(list) {
+  return list.map(r => ({ id: r.id, token: r.token, name: r.name, status: r.status, to: r.to, signer: r.signer,
+    createdAt: r.createdAt, signedAt: r.signedAt, folderUrl: 'https://drive.google.com/drive/folders/' + r.folderId }))
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
+/* ביטול מסמך אחד או כמה (שלב 16ב). הרשומה והתיקייה של המסמך עוברות לפח של Drive (אפשר לשחזר 30 יום),
+   והקישור לחתימה מפסיק לעבוד. רק תיקייה שנמצאת ישירות בתיקיית "מסמכים". */
+function cancelDocs(k, ids) {
+  checkKey_(k);
+  ids = (Array.isArray(ids) ? ids : [ids]).map(String).filter(Boolean).slice(0, 200);
+  return withLock_(() => {
+    const all = readIndex_(), docsId = folders_().docs.getId();
+    ids.forEach(id => {
+      const file = recFile_(id);
+      let folderId = '';
+      if (file) { try { folderId = JSON.parse(file.getBlob().getDataAsString('UTF-8')).folderId || ''; } catch (err) {} file.setTrashed(true); }
+      PROPS.deleteProperty('D_' + id);
+      if (folderId) {
+        try {
+          const fd = DriveApp.getFolderById(folderId), ps = fd.getParents();
+          let inDocs = false; while (ps.hasNext()) if (ps.next().getId() === docsId) inDocs = true;
+          if (inDocs) fd.setTrashed(true);
+        } catch (err) {}
+      }
+    });
+    const list = all.filter(x => ids.indexOf(x.id) < 0);
+    saveIndex_(list);
+    return listOut_(list);
+  });
 }
 
 function getPdf(k, id) {
@@ -155,8 +239,10 @@ function getPdf(k, id) {
 }
 
 /* ---------- החותם (גישה לפי קישור) ---------- */
+const GONE_ = 'המסמך בוטל, או שהקישור לא תקין. בקשו מהשולח קישור חדש.';
 function getDoc(id, t) {
-  const rec = loadRec_(id).rec;
+  let rec;
+  try { rec = loadRec_(id).rec; } catch (err) { throw new Error(GONE_); }
   if (!t || t !== rec.token) throw new Error('הקישור לא תקין');
   if (rec.status === 'signed') return { name: rec.name, status: 'signed', signedAt: rec.signedAt };
   return { name: rec.name, status: rec.status, note: rec.note || '', fields: rec.fields || [],
@@ -167,7 +253,9 @@ function submitSigned(id, t, d) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const x = loadRec_(id), rec = x.rec;
+    let x;
+    try { x = loadRec_(id); } catch (err) { throw new Error(GONE_); }
+    const rec = x.rec;
     if (!t || t !== rec.token) throw new Error('הקישור לא תקין');
     if (rec.status === 'signed') throw new Error('המסמך כבר נחתם');
     const folder = DriveApp.getFolderById(rec.folderId);
@@ -176,7 +264,7 @@ function submitSigned(id, t, d) {
     rec.status = 'signed';
     rec.signedAt = new Date().toISOString();
     rec.signerName = String(d.signer || '').slice(0, 80);
-    writeJson_(x.f.data, 'd_' + rec.id + '.json', rec);
+    writeRec_(x); indexPut_(rec);
     try {
       MailApp.sendEmail({
         to: Session.getEffectiveUser().getEmail(),
