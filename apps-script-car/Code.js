@@ -49,7 +49,7 @@ function doPost(e) {
 
 const API = {
   ping: ping, ownerInit: ownerInit, saveSettings: saveSettings, createContract: createContract,
-  uploadPhoto: uploadPhoto, sharePhotos: sharePhotos, uploadAsset: uploadAsset,
+  uploadPhoto: uploadPhoto, uploadPhotos: uploadPhotos, sharePhotos: sharePhotos, uploadAsset: uploadAsset,
   listContracts: listContracts, deleteContract: deleteContract,
   getSign: getSign, listPhotos: listPhotos, getImage: getImage, submitSign: submitSign,
   listCustomers: listCustomers, deleteCustomer: deleteCustomer,
@@ -292,6 +292,32 @@ function uploadPhoto(k, id, dataUrl) {
     photosFolder_(x.rec).createFile(dataUrlToBlob_(dataUrl, 'רכב ' + String(n).padStart(2, '0') + '.jpg'));
     x.rec.photoCount = n;
     writeJson_(x.f.data, 'c_' + id + '.json', x.rec);
+    return n;
+  } finally { lock.releaseLock(); }
+}
+
+/* כמה תמונות בבקשה אחת. from = מספר התמונות שהלקוח חושב שכבר שמורות בהסכם לפני המנה הזו.
+   אם מנה נשלחה שוב אחרי ניתוק (והשרת כבר שמר חלק ממנה), מדלגים על מה שכבר נשמר, כך שאין כפילויות. */
+function uploadPhotos(k, id, from, list) {
+  checkKey_(k);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const x = loadRec_(id);
+    let n = x.rec.photoCount || 0;
+    const skip = Math.max(0, n - (Number(from) || 0));
+    const todo = (list || []).slice(skip);
+    if (!todo.length) return n;
+    const folder = photosFolder_(x.rec);
+    try {
+      todo.forEach(d => {
+        folder.createFile(dataUrlToBlob_(d, 'רכב ' + String(n + 1).padStart(2, '0') + '.jpg'));
+        n++;
+      });
+    } finally {
+      x.rec.photoCount = n;
+      writeJson_(x.f.data, 'c_' + id + '.json', x.rec);
+    }
     return n;
   } finally { lock.releaseLock(); }
 }

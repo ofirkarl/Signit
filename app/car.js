@@ -25,7 +25,7 @@ function attach(host) {
     ROOT = host.attachShadow({ mode: 'open' });
     ROOT.innerHTML = '<link rel="stylesheet" href="app/car.css">' +
       '<div id="app"></div><div class="toast" id="toast"></div>' +
-      '<div class="overlay" id="busy"><div><div id="busyTxt">רגע…</div><button class="btn ghost small hidden" id="busyStop" style="margin-top:14px;color:#fff;border-color:#fff">עצירה</button></div></div><div class="modal" id="modal"></div>' +
+      '<div class="overlay" id="busy"><div><div id="busyTxt" style="white-space:pre-line">רגע…</div><button class="btn ghost small hidden" id="busyStop" style="margin-top:14px;color:#fff;border-color:#fff">עצירה</button></div></div><div class="modal" id="modal"></div>' +
       '<img id="carImg" class="hidden" alt="" src="' + CAR_IMG + '">';
   }
 }
@@ -498,24 +498,54 @@ async function createNow(){
   try{
     const r=await run('createContract',BOOT.k,rec,[]);const url=signitLink(r.url);
     if(r.customers)OW.customers=r.customers;
-    await uploadPhotos(r.id,photos);busy(false);
+    // ההסכם כבר נוצר. גם אם ההעלאה נקטעת, מציגים את הקישור ומאפשרים להמשיך את ההעלאה מאותה נקודה.
+    let up={n:0,sent:0};
+    try{up=await sendPhotos(r.id,0,photos)}catch(e){up=e.up||up}
+    busy(false);
     const s=OW.settings;const msg=fill(s.waText||DEFAULT_SETTINGS.waText,{'קישור':url,'שם':s.ownerName||''});
     const md=$('#modal');
-    md.innerHTML=`<div class="wrap center"><div class="big-ok">✓</div><h1>הקישור מוכן</h1><p class="sub">הסכם ל${esc(n.to)} · ${esc(rec.f.fromTxt)}</p>
+    const upBox=()=>up.sent>=photos.length?'':`<div class="card" id="upBox" style="text-align:right;border:2px solid #E0A100"><b>ההעלאה נקטעה: הועלו ${up.sent} מתוך ${photos.length} תמונות.</b>
+      <p class="hint" style="margin-top:6px">הקישור כבר תקין. כדאי להשלים את התמונות לפני השליחה, כשיש קליטה טובה.</p>
+      <button class="btn main" id="resumeUp">המשך העלאה (${photos.length-up.sent} תמונות)</button></div>`;
+    md.innerHTML=`<div class="wrap center"><div class="big-ok">✓</div><h1>הקישור מוכן</h1><p class="sub">הסכם ל${esc(n.to)} · ${esc(rec.f.fromTxt)}</p><div id="upSlot">${upBox()}</div>
       <a class="btn wa" href="${waLink(n.phone,msg)}" target="_blank" rel="noopener">שליחה בוואטסאפ</a>
       <div style="height:10px"></div><button class="btn ghost" id="copyL" style="width:100%">העתקת הקישור</button>
       <p class="linkbox" style="margin-top:12px">${esc(url)}</p>
       <button class="btn main" id="doneM" style="margin-top:14px">סיום</button></div>`;
     md.style.display='block';
+    const bindUp=()=>{const b=$('#resumeUp');if(b)b.onclick=async()=>{
+      const rest=photos.slice(up.sent);let st=null;
+      try{st=await sendPhotos(r.id,up.n,rest)}catch(e){st=e.up||{n:up.n,sent:0}}
+      busy(false);up={n:st.n,sent:up.sent+st.sent};$('#upSlot').innerHTML=upBox();bindUp();
+      toast(up.sent>=photos.length?'כל התמונות הועלו':'ההעלאה נקטעה שוב. אפשר לנסות שוב')}};
+    bindUp();
     $('#copyL').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(url);toast('הקישור הועתק')};
     $('#doneM').onclick=async()=>{md.style.display='none';NEW=null;OW.tab='list';OW.contracts=await run('listContracts',BOOT.k);ownerRender()};
   }catch(e){busy(false);toast('שגיאה: '+e.message)}
 }
 
-async function uploadPhotos(id,photos){
-  let n=0;
-  for(let i=0;i<photos.length;i++){busy(`מעלה תמונות לתיקייה… ${i+1}/${photos.length}`);n=await run('uploadPhoto',BOOT.k,id,photos[i])}
-  return n;
+/* העלאת תמונות במנות (עד 6 תמונות או כ־3MB בבקשה), כי כל בקשה ל-Apps Script לוקחת כמה שניות גם כשהיא קטנה.
+   מנה שנכשלה נשלחת שוב עד 3 פעמים. השרת מדלג על מה שכבר שמר, כך שאין כפילויות.
+   בזמן ההעלאה המסך נשאר דלוק (Wake Lock), כי מסך שנכבה עוצר את החיבור.
+   מחזיר {n: כמה תמונות שמורות בהסכם, sent: כמה מהרשימה הועלו}. בכישלון סופי, השגיאה נושאת את אותו מצב ב-e.up. */
+async function wakeOn(){try{return navigator.wakeLock?await navigator.wakeLock.request('screen'):null}catch(e){return null}}
+const wakeOff=w=>{try{w&&w.release()}catch(e){}};
+async function sendPhotos(id,have,photos){
+  const st={n:have||0,sent:0},total=photos.length,wl=await wakeOn();
+  try{
+    while(st.sent<total){
+      let end=st.sent,size=0;
+      while(end<total&&end-st.sent<6&&(end===st.sent||size+photos[end].length<4e6)){size+=photos[end].length;end++}
+      const part=photos.slice(st.sent,end);
+      for(let tries=0;;){
+        busy(`מעלה תמונות לתיקייה… ${st.sent}/${total}${tries?' · החיבור נקטע, מנסה שוב':''}\nהשאירו את המסך פתוח`);
+        try{st.n=await run('uploadPhotos',BOOT.k,id,st.n,part);break}
+        catch(e){if(++tries>=3){e.up={n:st.n,sent:st.sent};throw e}await new Promise(r=>setTimeout(r,tries*3000))}
+      }
+      st.sent=end;
+    }
+  }finally{wakeOff(wl)}
+  return st;
 }
 function photosModal(x){
   const md=$('#modal');
@@ -535,8 +565,10 @@ function photosModal(x){
     $('#closeM').onclick=async()=>{md.style.display='none';OW.contracts=await run('listContracts',BOOT.k);renderList()};
     $('#addPh').onchange=async e=>{
       const fs=[...e.target.files];if(!fs.length)return;
-      let bad=0,stop=false;const onStop=()=>{stop=true};try{for(let i=0;i<fs.length&&!stop;i++){busy(`מכין ומעלה… ${i+1}/${fs.length}`,onStop);const d=await compress(fs[i],2000,.82);if(!d){bad++;continue}x.photoCount=await run('uploadPhoto',BOOT.k,x.id,d)}busy(false);toast(bad?`נשמרו. ${bad} תמונות לא נטענו ודולגו`:'התמונות נשמרו');draw()}
-      catch(err){busy(false);toast('שגיאה: '+err.message);draw()}
+      let bad=0,stop=false;const onStop=()=>{stop=true},list=[];
+      try{for(let i=0;i<fs.length&&!stop;i++){busy(`מכין תמונות… ${i+1}/${fs.length}`,onStop);const d=await compress(fs[i],2000,.82);if(d)list.push(d);else bad++}
+        const st=await sendPhotos(x.id,x.photoCount||0,list);x.photoCount=st.n;busy(false);toast(bad?`נשמרו. ${bad} תמונות לא נטענו ודולגו`:'התמונות נשמרו');draw()}
+      catch(err){busy(false);if(err.up)x.photoCount=err.up.n;toast(err.up?`ההעלאה נקטעה: הועלו ${err.up.sent} מתוך ${list.length}. אפשר להוסיף את השאר שוב`:'שגיאה: '+err.message);draw()}
     };
     const mk=$('#mkShare');
     if(mk)mk.onclick=async()=>{
