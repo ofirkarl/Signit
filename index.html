@@ -388,7 +388,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-01 03:00';
+const BUILD='2026-12-01 04:00';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -1025,7 +1025,9 @@ $('#fnSend').onclick=()=>{$('#fnMenu').hidden=true;$('#sdForm').hidden=false};
 $('#sdBack').onclick=()=>{$('#fnMenu').hidden=false;$('#sdForm').hidden=true};
 const signLink=(id,t)=>`${location.origin}${location.pathname}?s=${encodeURIComponent(depId())}&d=${encodeURIComponent(id)}&t=${encodeURIComponent(t)}`;
 $('#sdGo').onclick=()=>busy($('#sdGo'),async()=>{const b=await mineBuilt();const fields=S.fields.filter(f=>f.other).map(f=>({page:f.page,x:f.x,y:f.y,w:f.w,h:f.h,type:f.type,label:f.label}));
- const r=await own('createSend',{name:S.name,pdf:toB64(b),fields,note:$('#sdNote').value.trim(),to:$('#sdTo').value.trim()});
+ // גם הקובץ המקורי וכל השדות נשלחים, כדי שאפשר יהיה לערוך את המסמך אחרי השליחה (שלב 16ג)
+ const edit=JSON.parse(JSON.stringify(S.fields));
+ const r=await own('createSend',{name:S.name,pdf:toB64(b),fields,note:$('#sdNote').value.trim(),to:$('#sdTo').value.trim(),orig:toB64(S.bytes),edit});
  S.sendLink=signLink(r.id,r.token);$('#sdLink').textContent=S.sendLink;$('#sdForm').hidden=true;$('#sdDone').hidden=false;IDB.clear()});
 async function shareLink(link,name){if(navigator.share){try{await navigator.share({title:name,text:`${name} לחתימה`,url:link});return true}catch(e){if(e&&e.name==='AbortError')return false}}try{await navigator.clipboard.writeText(link);toast('הקישור הועתק');return true}catch(e){toast('העתיקו את הקישור ידנית');return false}}
 $('#sdShare').onclick=async()=>{if(await shareLink(S.sendLink,S.name))actionDone('send','הקישור לחתימה נשלח ✓')};

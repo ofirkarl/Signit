@@ -86,7 +86,7 @@ function createRec_(x) {
 }
 function summary_(r) {
   return { id: r.id, token: r.token, name: r.name, status: r.status, to: r.to || '', signer: r.signerName || '',
-    createdAt: r.createdAt, signedAt: r.signedAt || '', folderId: r.folderId || '' };
+    createdAt: r.createdAt, signedAt: r.signedAt || '', folderId: r.folderId || '', editable: !!(r.origId && r.editFields) };
 }
 function indexFile_() {
   const fid = PROPS.getProperty('DIDX_ID');
@@ -179,6 +179,13 @@ function createSend(k, d) {
   x.rec.fields = d.fields || [];
   x.rec.note = String(d.note || '').slice(0, 500);
   x.rec.to = String(d.to || '').slice(0, 80);
+  // חומר לעריכה מאוחרת (שלב 16ג): הקובץ המקורי בלי הערכים, וכל השדות שלך ושל החותם עם הערכים והמיקומים.
+  // החתימה וראשי התיבות עצמם לא נשמרים כאן; בעריכה הם נלקחים מהפרופיל של הבעלים.
+  if (d.orig) {
+    x.rec.origId = folder.createFile(pdfBlob_(d.orig, 'מקור - ' + x.rec.name)).getId();
+    const ef = JSON.stringify(d.edit || []);
+    if (ef.length < 400000) x.rec.editFields = d.edit || [];
+  }
   withLock_(() => { createRec_(x); indexPut_(x.rec); });
   return { id: x.rec.id, token: x.rec.token };
 }
@@ -202,7 +209,7 @@ function listDocs(k, full) {
 }
 function listOut_(list) {
   return list.map(r => ({ id: r.id, token: r.token, name: r.name, status: r.status, to: r.to, signer: r.signer,
-    createdAt: r.createdAt, signedAt: r.signedAt, folderUrl: 'https://drive.google.com/drive/folders/' + r.folderId }))
+    createdAt: r.createdAt, signedAt: r.signedAt, folderUrl: 'https://drive.google.com/drive/folders/' + r.folderId, editable: !!r.editable }))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 
