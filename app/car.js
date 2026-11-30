@@ -877,21 +877,6 @@ function signedScreen(already){
   };
 }
 
-// ================= הפעלה =================
-function boot(){
-  const B=window.BOOT||{};
-  if(B.mode==='owner')ownerStart();
-  else if(B.mode==='sign')signStart();
-  else if(B.mode==='newkey'){
-    const link=B.url+'?k='+B.k;
-    $('#app').innerHTML=`<div class="wrap"><div class="card" style="margin-top:30px"><h2>המערכת הותקנה ✓</h2>
-      <p>זה הקישור הפרטי שלך לניהול ההסכמים. <b>שמור אותו</b> (למשל במועדפים או בהודעה לעצמך). בלעדיו אי אפשר להיכנס.</p>
-      <p class="linkbox">${esc(link)}</p>
-      <a class="btn main" href="${esc(link)}">כניסה למערכת</a></div></div>`;
-  } else {
-    $('#app').innerHTML=`<div class="wrap"><div class="card center" style="margin-top:40px"><h2>אין גישה</h2><p class="sub">הדף הזה פרטי.</p></div></div>`;
-  }
-}
 /* ===================== end of copied UI code ===================== */
 
 window.SignitCar = { mount: mount, sign: sign };

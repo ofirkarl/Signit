@@ -7,30 +7,39 @@ const ROOT_NAME = 'הסכמי רכב מצלמה';
 const PROPS = PropertiesService.getScriptProperties();
 
 /* ---------- כניסה ---------- */
+/* הממשק כולו נמצא ב-Signit. כתובת ה-/exec מחזירה רק דפי מעבר קטנים:
+   - קישור חתימה ישן (?id=&t=): מעבר לאותו הסכם ב-Signit.
+   - כל כתובת אחרת (למשל הקישור הפרטי ?k=): "הסכמי הרכב עברו ל-Signit". המפתח לא מוצג בדף.
+   התקנה ראשונה (אין עדיין OWNER_KEY): מריצים את setup() מעורך ה-Apps Script ומעתיקים את הקישור הפרטי מהיומן. */
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  let boot;
-  if (p.id) {
-    boot = { mode: 'sign', id: String(p.id), t: String(p.t || '') };
-  } else {
-    let key = PROPS.getProperty('OWNER_KEY');
-    if (!key) {
-      key = Utilities.getUuid().replace(/-/g, '');
-      PROPS.setProperty('OWNER_KEY', key);
-      folders_();
-      boot = { mode: 'newkey', k: key, url: appUrl_() };
-    } else if (p.k && p.k === key) {
-      boot = { mode: 'owner', k: key, url: appUrl_() };
-    } else {
-      boot = { mode: 'denied' };
-    }
+  const ok = v => /^[\w-]{1,64}$/.test(String(v || ''));
+  if (p.id && ok(p.id) && ok(p.t) && depId_()) {
+    return movedPage_(SIGNIT_URL + '?c=' + depId_() + '&id=' + p.id + '&t=' + p.t,
+      'הסכם השאלת רכב לחתימה', 'ההסכם נפתח באפליקציה Signit. לחצו על הכפתור כדי לצפות בו ולחתום.', 'פתיחת ההסכם');
   }
-  const t = HtmlService.createTemplateFromFile('Index');
-  t.boot = JSON.stringify(boot);
-  return t.evaluate()
-    .setTitle(boot.mode === 'sign' ? 'חתימה על הסכם השאלת רכב' : 'Signit')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  return movedPage_(SIGNIT_URL + '#car', 'הסכמי הרכב עברו ל-Signit',
+    'הניהול והחתימה על הסכמי הרכב נמצאים עכשיו באפליקציה Signit.', 'פתיחת Signit');
+}
+function movedPage_(url, title, text, btn) {
+  const u = html_(url);
+  const h = '<!doctype html><html lang="he" dir="rtl"><head><base target="_top"><meta charset="utf-8">' +
+    '<style>body{font-family:Arial,sans-serif;background:#F4F5F7;color:#1B2430;margin:0;padding:40px 20px;text-align:center}' +
+    '.c{max-width:420px;margin:0 auto;background:#fff;border-radius:16px;padding:26px 20px;box-shadow:0 2px 10px rgba(0,0,0,.06)}' +
+    'h1{font-size:21px;margin:0 0 10px}p{color:#5B6675;margin:0 0 20px;line-height:1.5}' +
+    'a{display:block;background:#1B2430;color:#fff;text-decoration:none;padding:14px;border-radius:12px;font-weight:bold;font-size:17px}</style></head>' +
+    '<body><div class="c"><h1>' + html_(title) + '</h1><p>' + html_(text) + '</p><a href="' + u + '">' + html_(btn) + '</a></div>' +
+    '<script>try{window.top.location.replace(' + JSON.stringify(url) + ')}catch(e){}</script></body></html>';
+  return HtmlService.createHtmlOutput(h).setTitle('Signit')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/* התקנה ראשונה: יוצר מפתח בעלים ותיקיות, ורושם ביומן את הקישור הפרטי להדבקה בהגדרות של Signit */
+function setup() {
+  let key = PROPS.getProperty('OWNER_KEY');
+  if (!key) { key = Utilities.getUuid().replace(/-/g, ''); PROPS.setProperty('OWNER_KEY', key); }
+  folders_();
+  Logger.log('הקישור הפרטי: ' + appUrl_() + '?k=' + key);
 }
 
 /* ---------- JSON (לממשק ב-Signit): POST עם {fn, args}, תשובה {ok, result} או {ok:false, error} ---------- */
@@ -435,6 +444,17 @@ function submitSign(id, t, payload) {
     const x = loadForSign_(id, t);
     const rec = x.rec;
     if (rec.status === 'signed') return { ok: true, already: true };
+    // בחירת מייל או וואטסאפ לקבלת ההסכם החתום היא חובה, באותם כללים כמו במסך החתימה
+    payload = payload || {};
+    if (payload.deliver === 'email') {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(payload.email || '').trim())) throw new Error('כתובת המייל לא תקינה');
+    } else if (payload.deliver === 'whatsapp') {
+      const ph = String(payload.waPhone || '').trim();
+      if (!/^\+?[\d\s-]{9,16}$/.test(ph) || ph.replace(/\D/g, '').length < 9) throw new Error('מספר הוואטסאפ לא תקין');
+    } else {
+      throw new Error('צריך לבחור איך לקבל את ההסכם החתום: מייל או וואטסאפ');
+    }
+    if (!String(payload.name || '').trim() || !String(payload.idnum || '').trim()) throw new Error('חסרים שם או ת.ז');
     const s = settings_();
     const safe = v => String(v || '').replace(/[\\/:*?"<>|]/g, ' ').trim();
     const base = 'הסכם רכב - ' + safe(rec.f.to) + ' - ' + safe(rec.f.fromTxt || rec.f.from);
@@ -445,8 +465,8 @@ function submitSign(id, t, payload) {
 
     rec.status = 'signed';
     rec.signedAt = new Date().toISOString();
-    // איך הלקוח ביקש לקבל את ההסכם החתום: 'email' או 'whatsapp' (מסך החתימה ב-Signit). מהממשק הישן אין בחירה.
-    const deliver = payload.deliver === 'whatsapp' ? 'whatsapp' : payload.deliver === 'email' ? 'email' : '';
+    // איך הלקוח ביקש לקבל את ההסכם החתום: 'email' או 'whatsapp' (נבדק למעלה)
+    const deliver = payload.deliver;
     const waPhone = deliver === 'whatsapp' ? String(payload.waPhone || '').slice(0, 30) : '';
     rec.signer = { name: payload.name, idnum: payload.idnum, email: payload.email || '', ua: payload.ua || '', deliver: deliver, waPhone: waPhone };
     rec.pdfId = file.getId();
