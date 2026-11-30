@@ -62,7 +62,8 @@ const API = {
   listContracts: listContracts, deleteContract: deleteContract,
   getSign: getSign, listPhotos: listPhotos, getImage: getImage, submitSign: submitSign,
   listCustomers: listCustomers, deleteCustomer: deleteCustomer,
-  getPdf: getPdf, markWaSent: markWaSent, diagEcho: diagEcho
+  getPdf: getPdf, markWaSent: markWaSent, diagEcho: diagEcho,
+  photoUpload: photoUpload, photosDone: photosDone
 };
 
 /* ---------- שליחת ה-PDF בוואטסאפ מהטלפון של הבעלים ---------- */
@@ -418,6 +419,37 @@ function uploadPhotos(k, id, from, list, diag) {
       t = mark('save', t);
     }
     return out(n);
+  } finally { lock.releaseLock(); }
+}
+
+/* העלאה ישירה ל-Drive מהטלפון (שלב 13ב חלק ב). התמונות לא עוברות ב-Apps Script.
+   photoUpload: מחזיר את תיקיית התמונות של ההסכם, את מספר התמונות שבה, והרשאה זמנית (כשעה) של בעל השרת.
+   ההרשאה ניתנת רק עם מפתח הבעלים, נשמרת רק בזיכרון של האפליקציה, ולא מגיעה ללקוחות. */
+function photoUpload(k, id) {
+  checkKey_(k);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const x = loadRec_(id);
+    const had = x.rec.photosFolderId;
+    const folder = photosFolder_(x.rec);
+    if (!had) writeRec_(x);                           // נשמר מזהה התיקייה, כדי לא לחפש אותה שוב
+    return { folderId: folder.getId(), n: x.rec.photoCount || 0, token: ScriptApp.getOAuthToken(), exp: Date.now() + 50 * 60 * 1000 };
+  } finally { lock.releaseLock(); }
+}
+/* photosDone: סופר את התמונות שבתיקייה ומעדכן את ההסכם ואת הרשימה. נקרא תוך כדי ההעלאה הישירה ובסופה. */
+function photosDone(k, id) {
+  checkKey_(k);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const x = loadRec_(id);
+    let n = 0;
+    const it = photosFolder_(x.rec).getFiles();
+    while (it.hasNext()) { if (!it.next().isTrashed()) n++; }
+    x.rec.photoCount = n;
+    writeRec_(x); indexPut_(x.rec);
+    return n;
   } finally { lock.releaseLock(); }
 }
 

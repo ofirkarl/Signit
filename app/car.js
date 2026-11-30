@@ -593,9 +593,47 @@ function diagHtml(){
   const L=diagGet();if(!L.length)return'<p class="hint">עוד אין מדידות. הן נאספות בכל העלאת תמונות.</p>';
   return L.map(d=>{const t=new Date(d.at).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
     if(d.err)return `<div class="list-item"><div><b>${t} · ${d.k} תמונות · ${d.kb}KB · נכשל אחרי ${sec(d.ms)} ש׳</b><div class="sub">${esc(d.err)}</div></div></div>`;
+    if(d.how==='direct')return `<div class="list-item"><div><b>${t} · ${d.k} תמונות · ${d.kb}KB · סה"כ ${sec(d.ms)} ש׳</b><div class="sub">העלאה ישירה ל-Drive</div></div></div>`;
     const s=d.srv||{},net=s.total!=null?d.ms-s.total:null;
     return `<div class="list-item"><div><b>${t} · ${d.k} תמונות · ${d.kb}KB · סה"כ ${sec(d.ms)} ש׳</b>
       <div class="sub">שליחה והפעלת השרת: ${sec(net)} · בשרת: ${sec(s.total)} (המתנה לנעילה ${sec(s.lock)}, קריאת ההסכם ${sec(s.load)}, תיקייה ${sec(s.folder)}, פענוח ${sec(s.decode)}, שמירת התמונות ב-Drive ${sec(s.files)}, עדכון ההסכם ${sec(s.save)})</div></div></div>`}).join('');
+}
+/* ===== העלאה ישירה ל-Drive (שלב 13ב חלק ב) =====
+   השרת נותן פעם בכשעה הרשאה זמנית ואת תיקיית התמונות (photoUpload), והטלפון מעלה כל תמונה ישר ל-Drive API, 3 במקביל.
+   שמות: "רכב NN.jpg", לפי j.base (כמה תמונות היו בתיקייה כשהתור התחיל) ומיקום התמונה בתור.
+   בלי כפילויות: לפני ששולחים מנה ששליחתה התחילה ולא הסתיימה (j.fly), בודקים ב-Drive אם הקובץ כבר קיים.
+   אם ההעלאה הישירה לא עובדת (שרת ישן, הרשאה חסרה, או חסימה בדפדפן), עוברים להעלאה דרך השרת עד סוף הפעלת האפליקציה. */
+const DRV='https://www.googleapis.com';
+let DIR={},direct=true,dirFails=0;
+const qPut=j=>qtx('readwrite',J=>{J.put(j)});
+async function dirInfo(id,force){const d=DIR[id];if(d&&!force&&d.exp-Date.now()>120000)return d;return DIR[id]=await run('photoUpload',BOOT.k,id)}
+const pname=(j,i)=>'רכב '+String(j.base+i+1).padStart(2,'0')+'.jpg';
+function drvErr(r){const e=new Error('Drive '+r.status);e.status=r.status;return e}
+async function drvExists(d,name){
+  const q=encodeURIComponent(`name='${name}' and '${d.folderId}' in parents and trashed=false`);
+  const r=await fetch(`${DRV}/drive/v3/files?q=${q}&fields=files(id)&pageSize=1`,{headers:{Authorization:'Bearer '+d.token}});
+  if(!r.ok)throw drvErr(r);return ((await r.json()).files||[]).length>0;
+}
+async function drvPut(d,name,dataUrl){
+  const blob=await (await fetch(dataUrl)).blob(),fd=new FormData();
+  fd.append('metadata',new Blob([JSON.stringify({name,parents:[d.folderId]})],{type:'application/json'}));fd.append('file',blob,name);
+  const r=await fetch(`${DRV}/upload/drive/v3/files?uploadType=multipart&fields=id`,{method:'POST',headers:{Authorization:'Bearer '+d.token},body:fd});
+  if(!r.ok)throw drvErr(r);
+}
+async function directBatch(j,part){
+  let d=await dirInfo(j.id);
+  if(j.base==null)j.base=d.n-j.sent;
+  let check=j.fly===j.sent;j.fly=j.sent;await qPut(j);
+  for(let a=0;;a++){
+    try{await Promise.all(part.map(async(p,i)=>{const name=pname(j,j.sent+i);if(check&&await drvExists(d,name))return;await drvPut(d,name,p)}));return}
+    catch(e){if(e.status===401&&!a){d=await dirInfo(j.id,true);check=true;continue}throw e}
+  }
+}
+/* האם ההעלאה הישירה עצמה לא עובדת (ולא סתם ניתוק)? */
+async function directBroken(e,j){
+  if(/פעולה לא מוכרת/.test(e.message||'')||[400,403,404].includes(e.status))return true;
+  if(e instanceof TypeError&&++dirFails>=2){try{await dirInfo(j.id,true);return true}catch(x){}}
+  return false;
 }
 /* מעלה את מה שבתור, מנה אחרי מנה, כל עוד הדף מוצג. בשגיאה מחכה ומנסה שוב. */
 async function pump(){
@@ -608,14 +646,21 @@ async function pump(){
       if(!wl)wl=await wakeOn();
       const j=jobs[0],part=await qBatch(j);
       if(!part.length){await qDone(j,j.total-j.sent);continue}
-      const t0=Date.now(),kb=Math.round(part.reduce((a,d)=>a+d.length,0)/1024);
+      const use=direct?part.slice(0,3):part,t0=Date.now(),kb=Math.round(use.reduce((a,d)=>a+d.length,0)/1024*.75);
       try{
-        const r=await run('uploadPhotos',BOOT.k,j.id,j.uid+':'+j.sent,part,true);
-        const n=typeof r==='number'?r:r.n;diagAdd({k:part.length,kb,ms:Date.now()-t0,srv:r&&r.ms||null});
-        qErr='';did=true;await qDone(j,part.length);
-        const c=(OW.contracts||[]).find(x=>x.id===j.id);if(c)c.photoCount=n;
+        const c=(OW.contracts||[]).find(x=>x.id===j.id);
+        if(direct){
+          await directBatch(j,use);diagAdd({k:use.length,kb,ms:Date.now()-t0,how:'direct'});
+          j.fly=null;qErr='';did=true;dirFails=0;await qDone(j,use.length);
+          if(j.sent>=j.total||j.sent%12===0)run('photosDone',BOOT.k,j.id).then(n=>{if(c)c.photoCount=n}).catch(()=>{});
+        }else{
+          const r=await run('uploadPhotos',BOOT.k,j.id,j.uid+':'+j.sent,use,true);
+          const n=typeof r==='number'?r:r.n;diagAdd({k:use.length,kb,ms:Date.now()-t0,srv:r&&r.ms||null});
+          qErr='';did=true;await qDone(j,use.length);if(c)c.photoCount=n;
+        }
       }catch(e){
-        diagAdd({k:part.length,kb,ms:Date.now()-t0,err:e.message||'שגיאה'});
+        diagAdd({k:use.length,kb,ms:Date.now()-t0,err:e.message||'שגיאה'});
+        if(direct&&await directBroken(e,j)){direct=false;diagAdd({k:0,kb:0,ms:0,err:'העלאה ישירה ל-Drive לא עובדת, עוברים להעלאה דרך השרת'});continue}
         if(/לא נמצא/.test(e.message||'')){await qDrop(j.id);if(ROOT)toast('ההסכם בוטל, התמונות שלו לא יועלו');continue}
         qErr=e.message||'שגיאה';qUI();await sleep(15000);if(document.hidden)break;
       }
