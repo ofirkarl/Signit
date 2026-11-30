@@ -520,6 +520,22 @@ async function createNow(){
   }catch(e){busy(false);toast('שגיאה: '+e.message)}
 }
 
+/* ביטול הסכם אחד או כמה (שלב 14). ההסכמים נעלמים מהרשימה מיד, והשרת מסיים ברקע.
+   אם השרת נכשל, הם חוזרים לרשימה עם הודעה. תמונות שעוד חיכו בתור להסכמים האלה נמחקות מהתור. */
+async function cancelMany(ids){
+  const L=OW.contracts.filter(x=>ids.includes(x.id));if(!L.length)return;
+  const signed=L.filter(x=>x.status==='signed').length;
+  const msg=(L.length===1?`לבטל את ההסכם של ${L[0].to}?`:`לבטל ${L.length} הסכמים?`)+
+    '\n\nהקישורים לחתימה יפסיקו לעבוד, והתיקיות של ההסכמים ב-Drive (כולל התמונות) יעברו לפח של Drive. משם אפשר לשחזר אותן במשך 30 יום.'+
+    (signed?`\n\nשימו לב: ${L.length===1?'ההסכם הזה כבר נחתם':signed===1?'אחד ההסכמים כבר נחתם':signed+' מההסכמים כבר נחתמו'}, וגם ה-PDF החתום יעבור לפח.`:'');
+  if(!confirm(msg))return;
+  const before=OW.contracts;OW.contracts=OW.contracts.filter(x=>!ids.includes(x.id));OW.sel=null;
+  if(OW.tab==='list')renderList();
+  ids.forEach(id=>{if(window.indexedDB)qDrop(id).catch(()=>{})});
+  toast(L.length===1?'ההסכם בוטל':`${L.length} הסכמים בוטלו`);
+  try{const r=await run('deleteContract',BOOT.k,ids);OW.contracts=r;if(OW.tab==='list'&&!OW.sel)renderList()}
+  catch(e){OW.contracts=before;if(OW.tab==='list')renderList();toast('הביטול לא הצליח, ההסכמים הוחזרו לרשימה: '+e.message)}
+}
 /* טעינת רשימת ההסכמים. בשגיאה נשארת הרשימה הקודמת ומוצגת הודעה (ולא מסך "רגע…" שנתקע). full: בנייה מחדש בשרת. */
 async function reloadList(full){try{OW.contracts=await run('listContracts',BOOT.k,!!full);return true}catch(e){toast('הרשימה לא נטענה: '+e.message);return false}}
 async function wakeOn(){try{return navigator.wakeLock?await navigator.wakeLock.request('screen'):null}catch(e){return null}}
@@ -717,9 +733,10 @@ function photosModal(x){
 }
 
 function renderList(){
-  const c=OW.contracts;
-  shell(`<div class="card">${c.length?c.map(x=>`
-    <div class="list-item"><div style="flex:1">
+  const c=OW.contracts,S=OW.sel;
+  shell(`${c.length?`<div class="selbar">${S?`<b>נבחרו ${S.size}</b><button class="btn ghost small" id="selAll">${S.size===c.length?'ניקוי הבחירה':'בחירת הכול'}</button><button class="btn ghost small" id="selCancel">סיום בחירה</button>${S.size?`<button class="btn main small" id="selDel">ביטול ${S.size===1?'ההסכם שנבחר':S.size+' הסכמים'}</button>`:''}`:`<button class="btn ghost small" id="selOn">בחירה של כמה הסכמים</button>`}</div>`:''}
+  <div class="card${S?' selmode':''}">${c.length?c.map(x=>`
+    <div class="list-item">${S?`<label class="selbox"><input type="checkbox" data-sel="${x.id}" ${S.has(x.id)?'checked':''} aria-label="בחירת ההסכם של ${esc(x.to)}"></label>`:''}<div style="flex:1">
       <div style="font-weight:800">${esc(x.to)}</div>
       <div class="sub">${x.type==='monthly'?'חודשי':'יומי'} · ${esc(dmyShort(x.from))}${x.until&&x.until!==x.from?' – '+esc(dmyShort(x.until)):''}</div>
       ${x.status==='signed'?`<div class="sub">נחתם ע"י ${esc(x.signer)} · ${new Date(x.signedAt).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}</div>`:''}
@@ -740,8 +757,12 @@ function renderList(){
     ${OW.folderUrl?`<a class="btn ghost small" href="${OW.folderUrl}" target="_blank">תיקיית ההסכמים ב-Drive</a>`:''}`);
   qUI();
   ROOT.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(b.dataset.copy);toast('הקישור הועתק')});
-  ROOT.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('לבטל את ההסכם? הקישור שנשלח יפסיק לעבוד.'))return;
-    busy('מבטל את ההסכם…');try{OW.contracts=await run('deleteContract',BOOT.k,b.dataset.del);busy(false);renderList();toast('ההסכם בוטל')}catch(e){busy(false);toast('הביטול לא הצליח: '+e.message)}});
+  ROOT.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>cancelMany([b.dataset.del]));
+  if($('#selOn'))$('#selOn').onclick=()=>{OW.sel=new Set();renderList()};
+  if($('#selCancel'))$('#selCancel').onclick=()=>{OW.sel=null;renderList()};
+  if($('#selAll'))$('#selAll').onclick=()=>{OW.sel=OW.sel.size===c.length?new Set():new Set(c.map(x=>x.id));renderList()};
+  ROOT.querySelectorAll('[data-sel]').forEach(b=>b.onchange=()=>{b.checked?OW.sel.add(b.dataset.sel):OW.sel.delete(b.dataset.sel);renderList()});
+  if($('#selDel'))$('#selDel').onclick=()=>cancelMany([...OW.sel]);
   // "רענון" בונה מחדש את אינדקס ההסכמים בשרת מכל הקבצים (איטי יותר, ומתקן רשימה שלא מעודכנת)
   $('#refresh').onclick=async()=>{busy('מרענן את הרשימה…');await reloadList(true);busy(false);renderList()};
   ROOT.querySelectorAll('[data-wa]').forEach(b=>b.onclick=()=>sendPdfWa(OW.contracts.find(c=>c.id===b.dataset.wa)));
@@ -816,6 +837,11 @@ function renderSettings(){
     <p class="hint" style="margin-top:0">כל הסכם חדש שומר את הלקוח לבד. בהקלדה של "לכבוד" או "ח.פ" מוצעים הלקוחות השמורים.</p>
     <div id="custList" style="margin-top:6px"></div>
   </div>
+  <div class="card"><h2>ניקוי תיקיית ההסכמים ב-Drive</h2>
+    <p class="hint" style="margin-top:0">ב"הסכמים חתומים" צריכים להיות רק הסכמים חתומים שנמצאים ברשימה. הבדיקה מראה מה יעבור לפח של Drive (משם אפשר לשחזר 30 יום) ומה יעבור למקום הנכון. שום דבר לא משתנה לפני שתאשרו.</p>
+    <button class="btn ghost small" id="cleanChk" style="width:auto">בדיקה</button>
+    <div id="cleanRes" style="margin-top:8px"></div>
+  </div>
   <div class="card"><h2>אבחון העלאה</h2>
     <p class="hint" style="margin-top:0">כמה זמן לקחה כל מנה של תמונות, ולאן הלך הזמן. "שליחה והפעלת השרת" הוא הזמן של הטלפון והאינטרנט ושל Apps Script עד שהתחיל לעבוד. "בשרת" הוא הזמן שהשרת עבד.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn ghost small" id="diagTest" style="width:auto">בדיקת מהירות</button><button class="btn ghost small" id="diagClr" style="width:auto">ניקוי המדידות</button></div>
@@ -823,6 +849,16 @@ function renderSettings(){
     <div id="diagList">${diagHtml()}</div>
   </div>
   <button class="btn main" id="saveS">שמירה</button>`);
+  $('#cleanChk').onclick=async()=>{const box=$('#cleanRes');box.innerHTML='<p class="hint">בודק…</p>';
+    try{const r=await run('driveCleanup',BOOT.k);
+      if(!r.trash.length&&!r.move.length){box.innerHTML='<p class="hint">הכול מסודר. אין מה לנקות.</p>';return}
+      box.innerHTML=(r.trash.length?`<p><b>יעברו לפח (${r.trash.length}):</b></p><ul class="hint" style="margin:0 0 8px;padding-inline-start:20px">${r.trash.map(x=>`<li>${esc(x.name)}</li>`).join('')}</ul>`:'')+
+        (r.move.length?`<p><b>יעברו למקום הנכון (${r.move.length}):</b></p><ul class="hint" style="margin:0 0 8px;padding-inline-start:20px">${r.move.map(x=>`<li>${esc(x.name)} ← ${x.to==='signed'?'הסכמים חתומים':'ממתינים לחתימה'}</li>`).join('')}</ul>`:'')+
+        `<button class="btn main" id="cleanGo">${r.trash.length?'העברה לפח וסידור':'סידור'}</button>`;
+      $('#cleanGo').onclick=async()=>{if(r.trash.length&&!confirm(`להעביר ${r.trash.length} פריטים לפח של Drive?`))return;
+        busy('מסדר את התיקייה…');try{const x=await run('driveCleanup',BOOT.k,r.trash.map(t=>t.id));busy(false);box.innerHTML=`<p class="hint">בוצע: ${x.trashed} עברו לפח, ${x.moved} עברו למקום הנכון.</p>`}
+        catch(e){busy(false);toast('הניקוי לא הצליח: '+e.message)}};
+    }catch(e){box.innerHTML='<p class="hint">הבדיקה נכשלה: '+esc(e.message)+'</p>'}};
   $('#diagClr').onclick=()=>{try{localStorage.removeItem(DIAGKEY)}catch(e){}$('#diagList').innerHTML=diagHtml()};
   // בדיקת מהירות: בקשה ריקה (כמה זמן לוקח ל-Apps Script רק להתחיל), ואז שליחה של 1MB בלי Drive (מהירות השליחה מהטלפון)
   $('#diagTest').onclick=async()=>{const out=$('#diagRes');out.textContent='בודק… (כחצי דקה)';

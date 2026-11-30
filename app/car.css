@@ -91,3 +91,9 @@ details summary{cursor:pointer;font-weight:700}
 
 /* פס התקדמות של העלאת התמונות ברקע (שלב 13) */
 .qbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:40;background:#1B2430;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:700;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+/* בחירה של כמה הסכמים (שלב 14) */
+.selbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.selbar .btn{width:auto}
+.selbox{display:flex;align-items:center;padding-inline-end:10px}
+.selbox input{width:22px;height:22px}
+.selmode .acts{display:none}

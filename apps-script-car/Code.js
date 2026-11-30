@@ -63,7 +63,7 @@ const API = {
   getSign: getSign, listPhotos: listPhotos, getImage: getImage, submitSign: submitSign,
   listCustomers: listCustomers, deleteCustomer: deleteCustomer,
   getPdf: getPdf, markWaSent: markWaSent, diagEcho: diagEcho,
-  photoUpload: photoUpload, photosDone: photosDone
+  photoUpload: photoUpload, photosDone: photosDone, driveCleanup: driveCleanup
 };
 
 /* ---------- שליחת ה-PDF בוואטסאפ מהטלפון של הבעלים ---------- */
@@ -202,6 +202,18 @@ function folders_() {
   F_ = { root: root, data: sub('DATA_ID', 'נתוני מערכת (לא לגעת)'), signed: sub('SIGNED_ID', 'הסכמים חתומים') };
   return F_;
 }
+/* תיקיית "ממתינים לחתימה" בתוך תיקיית נתוני המערכת: שם נמצאות התיקיות של הסכמים שעוד לא נחתמו.
+   ב"הסכמים חתומים" יש רק הסכמים חתומים שנמצאים ברשימה (שלב 14). */
+let PEND_ = null;
+function pendingFolder_() {
+  if (PEND_) return PEND_;
+  const id = PROPS.getProperty('PENDING_ID');
+  try { if (id) return (PEND_ = DriveApp.getFolderById(id)); } catch (err) {}
+  PEND_ = folders_().data.createFolder('ממתינים לחתימה');
+  PROPS.setProperty('PENDING_ID', PEND_.getId());
+  return PEND_;
+}
+const parentIds_ = item => { const out = [], it = item.getParents(); while (it.hasNext()) out.push(it.next().getId()); return out; };
 
 /* ---------- קבצי ההסכמים ואינדקס ההסכמים (מהירות) ----------
    כל הסכם הוא c_<id>.json בתיקיית הנתונים. מזהה הקובץ נשמר ב-Script Property בשם C_<id>,
@@ -339,7 +351,7 @@ function contractFolder_(rec) {
   if (rec.folderId) { try { return DriveApp.getFolderById(rec.folderId); } catch (err) {} }
   const safe = v => String(v || '').replace(/[\\/:*?"<>|]/g, ' ').trim();
   const name = (rec.f.from || '') + ' - ' + safe(rec.f.to);
-  const folder = folders_().signed.createFolder(name);
+  const folder = (rec.status === 'signed' ? folders_().signed : pendingFolder_()).createFolder(name);
   rec.folderId = folder.getId();
   return folder;
 }
@@ -453,6 +465,44 @@ function photosDone(k, id) {
   } finally { lock.releaseLock(); }
 }
 
+/* ניקוי חד-פעמי של תיקיות Drive לפי רשימת ההסכמים (שלב 14).
+   בלי approved: מחזיר מה ייעשה ({trash:[{id,name}], move:[{id,name,to}]}), בלי לשנות כלום.
+   עם approved (מערך מזהים שהבעלים ראה ואישר): מעביר לפח רק את אלה, אם הם עדיין לא שייכים להסכם ברשימה, ומבצע את ההעברות.
+   הכלל: ב"הסכמים חתומים" רק תיקיות (ו-PDF בודדים) של הסכמים חתומים מהרשימה; ב"ממתינים לחתימה" רק של הסכמים ממתינים. */
+function driveCleanup(k, approved) {
+  checkKey_(k);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const list = readIndex_(), st = {}, pdfs = [];
+    list.forEach(r => { if (r.folderId) st[r.folderId] = r.status; if (r.pdfUrl) pdfs.push(r.pdfUrl); });
+    const signedF = folders_().signed, pend = pendingFolder_();
+    const trash = [], move = [];
+    const scan = (parent, where) => {
+      const fi = parent.getFolders();
+      while (fi.hasNext()) {
+        const fd = fi.next(), s1 = st[fd.getId()], o = { id: fd.getId(), name: fd.getName(), item: fd };
+        if (!s1) trash.push(o);
+        else if (where === 'signed' && s1 !== 'signed') { o.to = 'pending'; move.push(o); }
+        else if (where === 'pending' && s1 === 'signed') { o.to = 'signed'; move.push(o); }
+      }
+      const fl = parent.getFiles();
+      while (fl.hasNext()) {
+        const f = fl.next(), id = f.getId();
+        if (!pdfs.some(u => u.indexOf(id) >= 0)) trash.push({ id: id, name: f.getName(), item: f });
+      }
+    };
+    scan(signedF, 'signed');
+    scan(pend, 'pending');
+    const pub = a => a.map(o => ({ id: o.id, name: o.name, to: o.to }));
+    if (!Array.isArray(approved)) return { trash: pub(trash), move: pub(move) };
+    let trashed = 0, moved = 0;
+    trash.forEach(o => { if (approved.indexOf(o.id) >= 0) { o.item.setTrashed(true); trashed++; } });
+    move.forEach(o => { o.item.moveTo(o.to === 'signed' ? signedF : pend); moved++; });
+    return { trashed: trashed, moved: moved };
+  } finally { lock.releaseLock(); }
+}
+
 /* בדיקת מהירות מהטלפון (אבחון העלאה): מקבל טקסט בגודל נתון ומחזיר רק את אורכו, כדי למדוד את השליחה בלי Drive */
 function diagEcho(k, s) { checkKey_(k); return String(s || '').length; }
 
@@ -539,12 +589,19 @@ function deleteContract(k, ids) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
+    const all = readIndex_(), safe = [folders_().signed.getId(), pendingFolder_().getId()];
     ids.forEach(id => {
       const file = recFile_(id);
       if (file) file.setTrashed(true);
       PROPS.deleteProperty('C_' + id);
+      // גם תיקיית ההסכם (תמונות, PDF חתום, רישיון) עוברת לפח של Drive, שם אפשר לשחזר אותה 30 יום.
+      // רק תיקייה שנמצאת ישירות ב"הסכמים חתומים" או ב"ממתינים לחתימה".
+      const r = all.find(x => x.id === id);
+      if (r && r.folderId) {
+        try { const fd = DriveApp.getFolderById(r.folderId); if (parentIds_(fd).some(p => safe.indexOf(p) >= 0)) fd.setTrashed(true); } catch (err) {}
+      }
     });
-    const list = readIndex_().filter(x => ids.indexOf(x.id) < 0);
+    const list = all.filter(x => ids.indexOf(x.id) < 0);
     saveIndex_(list);
     return listOut_(list);
   } finally { lock.releaseLock(); }
@@ -597,6 +654,10 @@ function submitSign(id, t, payload) {
     const base = 'הסכם רכב - ' + safe(rec.f.to) + ' - ' + safe(rec.f.fromTxt || rec.f.from);
     const pdf = dataUrlToBlob_(payload.pdf, base + '.pdf').setContentType('application/pdf');
     const dest = contractFolder_(rec);
+    try {                                             // הסכם שנחתם: התיקייה עוברת מ"ממתינים לחתימה" ל"הסכמים חתומים"
+      const signedF = folders_().signed;
+      if (parentIds_(dest).indexOf(signedF.getId()) < 0) dest.moveTo(signedF);
+    } catch (err) {}
     const file = dest.createFile(pdf);
     (payload.license || []).forEach((d, i) => dest.createFile(dataUrlToBlob_(d, base + ' - רישיון ' + (i + 1) + '.jpg')));
 
