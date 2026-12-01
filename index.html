@@ -302,6 +302,7 @@ body.carsign #v-car>.bar{display:none}
  <header class="bar"><button class="ib own" id="docBack" aria-label="חזרה">→</button><h1 id="docName"></h1><button class="ib own" id="menuB" aria-label="עוד פעולות">⋮</button></header>
  <div class="hintbar" id="toolHint" hidden><span>הקישו על הקו במסמך שבו יופיע השדה</span><button id="toolCancel">ביטול</button></div>
  <div class="note" id="noteV" hidden></div>
+ <div class="note" id="editV" hidden>עריכת מסמך שנשלח. בשליחה ייווצר קישור חדש, והקישור הקודם יפסיק לעבוד.</div>
  <div class="zoomc" id="zoomC"><button id="zOut" aria-label="הקטנה">−</button><span id="zLbl">100%</span><button id="zIn" aria-label="הגדלה">＋</button></div>
  <div id="pz"><div id="pages"></div></div>
  <button id="fab" class="own" aria-label="הוספת שדה" title="הוספת שדה">＋</button>
@@ -389,7 +390,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-01 05:00';
+const BUILD='2026-12-01 06:00';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -517,7 +518,7 @@ const IDB={db:null,async open(){if(this.db)return this.db;return this.db=await n
  async put(v){try{const db=await this.open();await new Promise((res,rej)=>{const t=db.transaction('d','readwrite');t.objectStore('d').put(v,'draft');t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}},
  async get(){try{const db=await this.open();return await new Promise(res=>{const r=db.transaction('d').objectStore('d').get('draft');r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null)})}catch(e){return null}},
  async clear(){try{const db=await this.open();db.transaction('d','readwrite').objectStore('d').delete('draft')}catch(e){}}};
-let dT;function saveDraft(){if(!S.bytes||MODE!=='owner')return;clearTimeout(dT);dT=setTimeout(()=>IDB.put({bytes:S.bytes,name:S.name,fields:S.fields,summary:S.summary,done:[...S.doneActs],doneAt:S.doneAt||0,out:S.outBytes||null,at:Date.now()}),600)}
+let dT;function saveDraft(){if(!S.bytes||MODE!=='owner')return;clearTimeout(dT);dT=setTimeout(()=>IDB.put({bytes:S.bytes,name:S.name,fields:S.fields,summary:S.summary,done:[...S.doneActs],doneAt:S.doneAt||0,out:S.outBytes||null,editSend:S.editSend||null,at:Date.now()}),600)}
 async function draftCard(box,d){if(!d||!d.bytes){box.innerHTML='';return}const dn=d.done||[],fin=dn.length>0,when=new Date(fin&&d.doneAt||d.at).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'});
  const pill=!fin?'<span class="st draft">טיוטה</span>':dn.includes('send')?'<span class="st pending">נשלח · ממתין לחתימה</span>':'<span class="st signed">הושלם ✓</span>';
  const sub=!fin?`נשמרה ${esc(when)}`:`${esc(doneText(dn))} · ${esc(when)}`+(dn.includes('send')?'<br>המסמך החתום יחזור אליך ל־Drive ויופיע ברשימה למטה':'');
@@ -534,7 +535,8 @@ const norm=n=>String(n||'').replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,80);
 let DRAFT=null,ITEMS=[],DSEL=null; // DSEL: מצב בחירה של כמה מסמכים (Set של מזהים), או null
 function rowHtml(it,i){const pill=`<span class="st ${esc(it.status)}">${esc(it.label)}</span>`,sid=it.srv&&it.srv.id;
  const box=DSEL&&sid?`<label class="selbox"><input type="checkbox" data-sel="${esc(sid)}" ${DSEL.has(sid)?'checked':''} aria-label="בחירת ${esc(it.name)}"></label>`:'';
- const acts=DSEL?'':`<div class="acts mt"><button class="btn1" data-a="view">צפייה</button><button class="btn2" data-a="edit">עריכה מחודשת</button>${sid?`<button class="btn2" data-a="cancel">${it.srv.status==='pending'?'ביטול':'מחיקה'}</button>`:''}</div>`;
+ const pend=it.srv&&it.srv.status==='pending',ed=pend&&it.srv.editable;
+ const acts=DSEL?'':`<div class="acts mt"><button class="btn1" data-a="view">צפייה</button>${ed?'<button class="btn2" data-a="sedit">עריכה</button>':`<button class="btn2" data-a="edit">${pend?'פתיחת עותק':'עריכה מחודשת'}</button>`}${sid?`<button class="btn2" data-a="cancel">${it.srv.status==='pending'?'ביטול':'מחיקה'}</button>`:''}</div>`;
  return `<li class="item" data-i="${i}"><div class="h">${box}<b>${esc(it.name)}</b>${pill}</div><span class="muted">${it.meta}</span>${acts}</li>`}
 /* שורת הבחירה מעל הרשימה (שלב 16ב): בחירה של כמה מסמכים, ביטול שלהם, ורענון (בונה את הרשימה מחדש בשרת) */
 function renderSel(){const n=ITEMS.filter(x=>x.srv).length,el=$('#docsSel');if(!n||!S.srv){el.innerHTML='';return}
@@ -579,9 +581,13 @@ $('#docsL').addEventListener('click',async e=>{const b=e.target.closest('[data-a
  if(b.dataset.a==='cancel'){cancelDocsUI([it.srv.id]);return}
  const t=b.textContent;b.disabled=true;b.innerHTML='<span class="spin"></span>';
  try{if(b.dataset.a==='view')await openViewer(it);
+  else if(b.dataset.a==='sedit')await editSent(it);
   else if(it.draft)await openBytes(it.draft.bytes,it.draft.name,Object.assign({},it.draft,{done:[],doneAt:0,out:null}));
   else{await openBytes((await itemBytes(it)).slice(),it.name);toast('נפתח עותק של המסמך לעריכה')}}
  catch(err){toast(errMsg(err))}b.disabled=false;b.textContent=t});
+/* עריכת מסמך שנשלח (שלב 16ד): פותח את הקובץ המקורי עם כל השדות, ובשליחה נוצר קישור חדש */
+async function editSent(it){const r=await own('getEditDoc',it.srv.id);
+ await openBytes(fromB64(r.orig),r.name,{fields:r.fields,editSend:{id:it.srv.id,note:r.note,to:r.to}});toast('עריכת מסמך שנשלח')}
 /* ================= viewer ================= */
 let VW=null;
 async function openViewer(it){const bytes=await itemBytes(it);VW={it,bytes};$('#vwName').textContent=it.name;
@@ -606,17 +612,17 @@ async function openBytes(bytes,name,preset){
  if(!pdfOk){toast('ספריות ה־PDF לא נטענו. בדקו חיבור ופתחו שוב.');return}
  let pdf;try{pdf=await pdfjsLib.getDocument({data:bytes.slice(),cMapUrl:PDFJS_DATA+'cmaps/',cMapPacked:true,standardFontDataUrl:PDFJS_DATA+'standard_fonts/'}).promise}catch(e){toast(e&&e.name==='PasswordException'?'הקובץ מוגן בסיסמה':'לא הצלחתי לפתוח את הקובץ');return}
  if(FM)hideField();
- S.doneActs=new Set();S.doneAt=0;S.outBytes=null;Object.assign(S,{ready:false,rtl:0,bytes,name,pdf,pages:[],fields:[],undo:[],text:'',summary:null,chat:[],imgs:null});
+ S.doneActs=new Set();S.doneAt=0;S.outBytes=null;Object.assign(S,{ready:false,rtl:0,editSend:null,bytes,name,pdf,pages:[],fields:[],undo:[],text:'',summary:null,chat:[],imgs:null});
  $('#docName').textContent=name;S.zoom=2;setZoom(1);$('#sum').innerHTML='';$('#chat').hidden=true;$('#msgs').innerHTML='';$('#sumStatus').textContent='';
- $('#noteV').hidden=!S.note;$('#noteV').textContent=S.note;
+ $('#noteV').hidden=!S.note;$('#noteV').textContent=S.note;$('#editV').hidden=true;
  if(MODE==='owner'){if(cur!=='doc')go('doc')}else show('doc');
  const box=$('#pages');box.innerHTML='';
  for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n);const vp=page.getViewport({scale:1});const wrap=document.createElement('div');wrap.className='page';wrap.style.aspectRatio=vp.width+' / '+vp.height;wrap.dataset.n=n;wrap.innerHTML=`<canvas></canvas><div class="ov"></div><span class="pn">עמוד ${n} מתוך ${pdf.numPages}</span>`;box.appendChild(wrap);S.pages.push({n,page,vp,wrap,canvas:wrap.querySelector('canvas'),ov:wrap.querySelector('.ov')})}
  S.pages.forEach(p=>renderPage(p));
  const txt=[];for(const p of S.pages){txt.push(`--- עמוד ${p.n} ---\n`+await detectPage(p,!preset))}S.text=txt.join('\n');
- if(preset){S.fields=preset.fields||[];S.summary=preset.summary||null;S.doneActs=new Set(preset.done||[]);S.doneAt=preset.doneAt||0;S.outBytes=preset.out||null;if(S.summary)renderSummary(S.summary)}
+ if(preset){S.fields=preset.fields||[];S.summary=preset.summary||null;S.doneActs=new Set(preset.done||[]);S.doneAt=preset.doneAt||0;S.outBytes=preset.out||null;S.editSend=preset.editSend||null;if(S.summary)renderSummary(S.summary)}
  else{const n=autofill(true),sg=autoSign();S.fields.forEach(fit);toast(`זוהו ${S.fields.length} שדות`+(n+sg?`, ${n+sg} מולאו אוטומטית (מסומנים בכחול לבדיקה)`:''))}
- S.ready=true;renderFields();saveDraft();sizeBar();
+ $('#editV').hidden=!S.editSend;S.ready=true;renderFields();saveDraft();sizeBar();
 }
 
 /* ================= page rendering ================= */
@@ -1022,14 +1028,15 @@ function renderFinish(){const rev=S.fields.filter(f=>!f.other&&toReview(f)).leng
 $('#fnDev').onclick=()=>busy($('#fnDev'),async()=>{if(await saveToDevice(await mineBuilt(),outName())!==false)actionDone('dev','הקובץ נשמר במכשיר ✓')});
 $('#fnShare').onclick=()=>busy($('#fnShare'),async()=>{const r=await shareFile(await mineBuilt(),outName());if(r==='shared')actionDone('share','הקובץ שותף ✓');else if(r==='saved')actionDone('dev','השיתוף לא נתמך כאן, הקובץ נשמר במכשיר ✓')});
 $('#fnDrive').onclick=()=>busy($('#fnDrive'),async()=>{await own('saveSigned',{name:S.name,pdf:toB64(await mineBuilt()),summary:S.summary});actionDone('drive','נשמר ב־Drive ✓')});
-$('#fnSend').onclick=()=>{$('#fnMenu').hidden=true;$('#sdForm').hidden=false};
+$('#fnSend').onclick=()=>{$('#fnMenu').hidden=true;$('#sdForm').hidden=false;if(S.editSend){$('#sdTo').value=S.editSend.to||'';$('#sdNote').value=S.editSend.note||''}$('#sdGo').textContent=S.editSend?'עדכון ויצירת קישור חדש':'יצירת קישור לחתימה'};
 $('#sdBack').onclick=()=>{$('#fnMenu').hidden=false;$('#sdForm').hidden=true};
 const signLink=(id,t)=>`${location.origin}${location.pathname}?s=${encodeURIComponent(depId())}&d=${encodeURIComponent(id)}&t=${encodeURIComponent(t)}`;
 $('#sdGo').onclick=()=>busy($('#sdGo'),async()=>{const b=await mineBuilt();const fields=S.fields.filter(f=>f.other).map(f=>({page:f.page,x:f.x,y:f.y,w:f.w,h:f.h,type:f.type,label:f.label}));
  // גם הקובץ המקורי וכל השדות נשלחים, כדי שאפשר יהיה לערוך את המסמך אחרי השליחה (שלב 16ג)
  const edit=JSON.parse(JSON.stringify(S.fields));
- const r=await own('createSend',{name:S.name,pdf:toB64(b),fields,note:$('#sdNote').value.trim(),to:$('#sdTo').value.trim(),orig:toB64(S.bytes),edit});
- $('#sdEdit').textContent=r.orig===undefined?'השרת לא דיווח על עותק לעריכה (גרסת שרת ישנה)':r.orig&&r.edit?'נשמר עותק לעריכה ✓':`לא נשמר עותק לעריכה (קובץ מקור: ${r.orig?'כן':'לא'}, שדות: ${r.edit?'כן':'לא'}, גודל שנשלח: ${r.gotOrig||0})`;S.sendLink=signLink(r.id,r.token);$('#sdLink').textContent=S.sendLink;$('#sdForm').hidden=true;$('#sdDone').hidden=false;IDB.clear()});
+ const note=$('#sdNote').value.trim(),to=$('#sdTo').value.trim(),upd=S.editSend;
+ const r=upd?await own('updateSend',upd.id,{pdf:toB64(b),fields,note,to,edit}):await own('createSend',{name:S.name,pdf:toB64(b),fields,note,to,orig:toB64(S.bytes),edit});
+ if(upd){S.editSend=null;$('#editV').hidden=true;$('#sdEdit').textContent='המסמך עודכן. זה הקישור החדש, והקישור הקודם כבר לא עובד.'}else $('#sdEdit').textContent=r.orig===undefined?'השרת לא דיווח על עותק לעריכה (גרסת שרת ישנה)':r.orig&&r.edit?'נשמר עותק לעריכה ✓':`לא נשמר עותק לעריכה (קובץ מקור: ${r.orig?'כן':'לא'}, שדות: ${r.edit?'כן':'לא'}, גודל שנשלח: ${r.gotOrig||0})`;S.sendLink=signLink(r.id,r.token);$('#sdLink').textContent=S.sendLink;$('#sdForm').hidden=true;$('#sdDone').hidden=false;IDB.clear()});
 async function shareLink(link,name){if(navigator.share){try{await navigator.share({title:name,text:`${name} לחתימה`,url:link});return true}catch(e){if(e&&e.name==='AbortError')return false}}try{await navigator.clipboard.writeText(link);toast('הקישור הועתק');return true}catch(e){toast('העתיקו את הקישור ידנית');return false}}
 $('#sdShare').onclick=async()=>{if(await shareLink(S.sendLink,S.name))actionDone('send','הקישור לחתימה נשלח ✓')};
 $('#sdCopy').onclick=async()=>{try{await navigator.clipboard.writeText(S.sendLink);actionDone('send','הקישור לחתימה הועתק ✓')}catch(e){toast('לא הצלחתי להעתיק')}};
@@ -1040,7 +1047,7 @@ async function startSigner(){message('טוען את המסמך…','');$('#msgH'
  try{const d=await api('getDoc',Q.get('d'),Q.get('t'));if(d.status==='signed'){message('המסמך הזה כבר נחתם','העותק החתום נמצא אצל השולח. תודה!');return}
   S.note=d.note||'';await openBytes(fromB64(d.pdf),d.name,{fields:(d.fields||[]).map(f=>({...f,id:uid(),other:false,src:'sent',value:f.type==='check'?false:f.type==='date'?today():''}))});
   toast('ממלאים את השדות המסומנים וחותמים. "מילוי שדות" עובר עליהם אחד אחד.')}
- catch(e){const m=errMsg(e);if(/בוטל/.test(m)){message('המסמך בוטל','השולח ביטל את המסמך, או שהקישור לא תקין. אם צריך לחתום, בקשו ממנו קישור חדש.');return}message('לא הצלחתי לפתוח את המסמך',m==='הקישור לא תקין'?'הקישור לא תקין או שפג תוקפו. בקשו מהשולח קישור חדש.':m,[['נסו שוב',()=>location.reload(),true]])}}
+ catch(e){const m=errMsg(e);if(/עודכן/.test(m)){message('המסמך עודכן','השולח עדכן את המסמך אחרי ששלח אותו. בקשו ממנו את הקישור החדש.');return}if(/בוטל/.test(m)){message('המסמך בוטל','השולח ביטל את המסמך, או שהקישור לא תקין. אם צריך לחתום, בקשו ממנו קישור חדש.');return}message('לא הצלחתי לפתוח את המסמך',m==='הקישור לא תקין'?'הקישור לא תקין או שפג תוקפו. בקשו מהשולח קישור חדש.':m,[['נסו שוב',()=>location.reload(),true]])}}
 function submitSigned(){const f=sorted().find(x=>!hasVal(x));if(f){toast('יש עוד שדות למלא לפני השליחה');if(FM!==f.id)openField(f);return}
  busy($('#nextB'),async()=>{const b=await buildPdf();const signer=(S.fields.find(f=>f.type==='name'&&f.value)||{}).value||'';await api('submitSigned',Q.get('d'),Q.get('t'),{pdf:toB64(b),signer});
   message('המסמך נחתם ונשלח. תודה!','עותק חתום נשמר אצל השולח. אפשר לשמור עותק גם לעצמך.',[['שמירת עותק',()=>saveToDevice(b,outName()),true],['שיתוף',()=>shareFile(b,outName())]])})}

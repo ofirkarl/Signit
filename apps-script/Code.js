@@ -40,7 +40,7 @@ function doPost(e) {
 
 const API = {
   ping: ping, getSettings: getSettings, saveSettings: saveSettings, setApiKey: setApiKey,
-  createSend: createSend, getDoc: getDoc, submitSigned: submitSigned,
+  createSend: createSend, getEditDoc: getEditDoc, updateSend: updateSend, getDoc: getDoc, submitSigned: submitSigned,
   saveSigned: saveSigned, listDocs: listDocs, getPdf: getPdf, ask: ask, cancelDocs: cancelDocs
 };
 
@@ -191,6 +191,38 @@ function createSend(k, d) {
   return { id: x.rec.id, token: x.rec.token, orig: !!x.rec.origId, edit: !!x.rec.editFields, gotOrig: d.orig ? String(d.orig).length : 0 };
 }
 
+/* עריכת מסמך שנשלח (שלב 16ד). getEditDoc מחזיר את הקובץ המקורי ואת כל השדות כמו לפני השליחה.
+   updateSend שומר את ה-PDF החדש לחתימה, מעביר את הקודם לפח, ונותן קוד חדש לקישור. הקוד הישן נשמר ב-oldTokens,
+   כדי שמי שפותח את הקישור הישן יראה "המסמך עודכן". */
+function getEditDoc(k, id) {
+  checkKey_(k);
+  const rec = loadRec_(id).rec;
+  if (rec.status !== 'pending') throw new Error('אפשר לערוך רק מסמך שממתין לחתימה');
+  if (!rec.origId || !rec.editFields) throw new Error('המסמך נשלח לפני שהעריכה נוספה, ולכן אי אפשר לערוך אותו. אפשר לבטל אותו ולשלוח מחדש.');
+  return { name: rec.name, note: rec.note || '', to: rec.to || '', fields: rec.editFields,
+    orig: Utilities.base64Encode(DriveApp.getFileById(rec.origId).getBlob().getBytes()) };
+}
+function updateSend(k, id, d) {
+  checkKey_(k);
+  return withLock_(() => {
+    const x = loadRec_(id), rec = x.rec;
+    if (rec.status !== 'pending') throw new Error('המסמך כבר נחתם, ואי אפשר לערוך אותו');
+    const folder = DriveApp.getFolderById(rec.folderId);
+    const oldSrc = rec.srcId;
+    rec.srcId = folder.createFile(pdfBlob_(d.pdf, 'לחתימה - ' + rec.name)).getId();
+    try { DriveApp.getFileById(oldSrc).setTrashed(true); } catch (err) {}
+    rec.fields = d.fields || [];
+    rec.note = String(d.note || '').slice(0, 500);
+    rec.to = String(d.to || '').slice(0, 80);
+    if (JSON.stringify(d.edit || []).length < 400000) rec.editFields = d.edit || [];
+    rec.oldTokens = (rec.oldTokens || []).concat([rec.token]).slice(-20);
+    rec.token = Utilities.getUuid().replace(/-/g, '');
+    rec.updatedAt = new Date().toISOString();
+    writeRec_(x); indexPut_(rec);
+    return { id: rec.id, token: rec.token };
+  });
+}
+
 /** מסמך שחתמתי עליו בעצמי, לשמירה ב-Drive */
 function saveSigned(k, d) {
   checkKey_(k);
@@ -248,10 +280,16 @@ function getPdf(k, id) {
 
 /* ---------- החותם (גישה לפי קישור) ---------- */
 const GONE_ = 'המסמך בוטל, או שהקישור לא תקין. בקשו מהשולח קישור חדש.';
+const UPDATED_ = 'המסמך עודכן. בקשו מהשולח את הקישור החדש.';
+function checkToken_(rec, t) {
+  if (t && t === rec.token) return;
+  if (t && (rec.oldTokens || []).indexOf(t) >= 0) throw new Error(UPDATED_);
+  throw new Error('הקישור לא תקין');
+}
 function getDoc(id, t) {
   let rec;
   try { rec = loadRec_(id).rec; } catch (err) { throw new Error(GONE_); }
-  if (!t || t !== rec.token) throw new Error('הקישור לא תקין');
+  checkToken_(rec, t);
   if (rec.status === 'signed') return { name: rec.name, status: 'signed', signedAt: rec.signedAt };
   return { name: rec.name, status: rec.status, note: rec.note || '', fields: rec.fields || [],
     pdf: Utilities.base64Encode(DriveApp.getFileById(rec.srcId).getBlob().getBytes()) };
@@ -264,7 +302,7 @@ function submitSigned(id, t, d) {
     let x;
     try { x = loadRec_(id); } catch (err) { throw new Error(GONE_); }
     const rec = x.rec;
-    if (!t || t !== rec.token) throw new Error('הקישור לא תקין');
+    checkToken_(rec, t);
     if (rec.status === 'signed') throw new Error('המסמך כבר נחתם');
     const folder = DriveApp.getFolderById(rec.folderId);
     const blob = pdfBlob_(d.pdf, 'חתום - ' + rec.name);
