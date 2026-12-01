@@ -999,13 +999,13 @@ async function signStart(){
   <header class="top"><div class="wrap"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#22303C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
   <div><h1>חתימה על הסכם השאלת רכב</h1><div class="sub">מאת ${esc(SG.ownerName||'')} · ל${esc(SG.f.to)}</div></div></div></header>
   <div class="wrap">
-    <p class="hint" style="margin-top:14px">לפני החתימה אפשר לראות את מצב הרכב: תמונות מכל הכיוונים ותמונות תקריב של הפגמים הקיימים. אחר כך קוראים את ההסכם וחותמים בתחתית העמוד.</p>
+    <p class="hint" style="margin-top:14px">קודם קוראים את ההסכם. מתחתיו מופיע מצב הרכב: תמונות מכל הכיוונים ותמונות תקריב של הפגמים הקיימים. החתימה בתחתית העמוד.</p>
+    <div class="pages" id="pv" style="margin-top:10px"></div>
     <div class="card"><h2>מצב הרכב לפני ההשכרה</h2>
       ${SG.photoCount?`<button class="btn main" id="openG">צפייה בתמונות הרכב (${SG.photoCount})</button><div style="height:12px"></div>`:'<p class="hint" style="margin:0 0 12px">לא צורפו תמונות רכב להסכם הזה.</p>'}
       <div class="diag" id="sdiag"><img src="${$('#carImg').src}" alt="שרטוט הרכב">${(SG.damages||[]).map((d,i)=>`<div class="mark${d.photoId?' ph':''}" data-dm="${i}" style="left:${d.x*100}%;top:${d.y*100}%">${i+1}</div>`).join('')}</div>
       ${(SG.damages||[]).length?`<p class="hint">${(SG.damages||[]).some(d=>d.photoId)?'לחיצה על נקודה מלאה פותחת תמונת תקריב של הפגם.':'הנקודות מסמנות פגמים קיימים ברכב.'}</p>`:'<p class="hint">לא סומנו פגמים.</p>'}
     </div>
-    <div class="pages" id="pv" style="margin-top:10px"></div>
     <div class="card"><h2>פרטי החותם</h2>
       <label class="f"><span>שם מלא</span><input id="sn" autocomplete="name"></label>
       <label class="f"><span>תעודת זהות</span><input id="si" class="ltr" inputmode="numeric"></label>
