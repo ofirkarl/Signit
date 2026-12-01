@@ -554,14 +554,15 @@ async function editContract(id){
 async function cancelMany(ids){
   const L=OW.contracts.filter(x=>ids.includes(x.id));if(!L.length)return;
   const signed=L.filter(x=>x.status==='signed').length;
-  const msg=(L.length===1?`לבטל את ההסכם של ${L[0].to}?`:`לבטל ${L.length} הסכמים?`)+
+  const verb=signed===L.length?'למחוק':'לבטל';
+  const msg=(L.length===1?`${verb} את ההסכם של ${L[0].to}?`:`${verb} ${L.length} הסכמים?`)+
     '\n\nהקישורים לחתימה יפסיקו לעבוד, והתיקיות של ההסכמים ב-Drive (כולל התמונות) יעברו לפח של Drive. משם אפשר לשחזר אותן במשך 30 יום.'+
     (signed?`\n\nשימו לב: ${L.length===1?'ההסכם הזה כבר נחתם':signed===1?'אחד ההסכמים כבר נחתם':signed+' מההסכמים כבר נחתמו'}, וגם ה-PDF החתום יעבור לפח.`:'');
   if(!confirm(msg))return;
   const before=OW.contracts;OW.contracts=OW.contracts.filter(x=>!ids.includes(x.id));OW.sel=null;
   if(OW.tab==='list')renderList();
   ids.forEach(id=>{if(window.indexedDB)qDrop(id).catch(()=>{})});
-  toast(L.length===1?'ההסכם בוטל':`${L.length} הסכמים בוטלו`);
+  toast(signed===L.length?(L.length===1?'ההסכם נמחק':`${L.length} הסכמים נמחקו`):(L.length===1?'ההסכם בוטל':`${L.length} הסכמים בוטלו`));
   try{const r=await run('deleteContract',BOOT.k,ids);OW.contracts=r;if(OW.tab==='list'&&!OW.sel)renderList()}
   catch(e){OW.contracts=before;if(OW.tab==='list')renderList();toast('הביטול לא הצליח, ההסכמים הוחזרו לרשימה: '+e.message)}
 }
@@ -763,7 +764,7 @@ function photosModal(x){
 
 function renderList(){
   const c=OW.contracts,S=OW.sel;
-  shell(`${c.length?`<div class="selbar">${S?`<b>נבחרו ${S.size}</b><button class="btn ghost small" id="selAll">${S.size===c.length?'ניקוי הבחירה':'בחירת הכול'}</button><button class="btn ghost small" id="selCancel">סיום בחירה</button>${S.size?`<button class="btn main small" id="selDel">ביטול ${S.size===1?'ההסכם שנבחר':S.size+' הסכמים'}</button>`:''}`:`<button class="btn ghost small" id="selOn">בחירה של כמה הסכמים</button>`}</div>`:''}
+  shell(`${c.length?`<div class="selbar">${S?`<b>נבחרו ${S.size}</b><button class="btn ghost small" id="selAll">${S.size===c.length?'ניקוי הבחירה':'בחירת הכול'}</button><button class="btn ghost small" id="selCancel">סיום בחירה</button>${S.size?`<button class="btn main small" id="selDel">מחיקת ${S.size===1?'ההסכם שנבחר':S.size+' הסכמים'}</button>`:''}`:`<button class="btn ghost small" id="selOn">בחירה של כמה הסכמים</button>`}</div>`:''}
   <div class="card${S?' selmode':''}">${c.length?c.map(x=>`
     <div class="list-item">${S?`<label class="selbox"><input type="checkbox" data-sel="${x.id}" ${S.has(x.id)?'checked':''} aria-label="בחירת ההסכם של ${esc(x.to)}"></label>`:''}<div style="flex:1">
       <div style="font-weight:800">${esc(x.to)}</div>
@@ -775,6 +776,7 @@ function renderList(){
         <button class="btn ghost small" data-ph="${x.id}">תמונות${x.photoCount?` (${x.photoCount})`:''}</button>
         ${x.status==='signed'?`${x.deliver==='whatsapp'?`<button class="btn ${x.waSent?'ghost':'wa'} small" data-wa="${x.id}" style="width:auto">${x.waSent?'שליחה שוב בוואטסאפ':'שליחת ה־PDF בוואטסאפ'}</button>`:''}
          <a class="btn ghost small" href="${x.pdfUrl}" target="_blank">פתיחת PDF</a>
+         <button class="btn ghost small" data-del="${x.id}">מחיקה</button>
          <a class="btn ghost small" href="${waLink(x.phone,`פרטי רכב המצלמה (רישיון רכב, קוד אימובילייזר ועוד):\n${signitLink(x.url)}\nתודה, ${OW.settings.ownerName||''}`)}" target="_blank">שליחת דף מידע</a>`:
         `<button class="btn ghost small" data-view="${x.id}">צפייה</button>
          <a class="btn ghost small" href="${waLink(x.phone,fill(OW.settings.waText||DEFAULT_SETTINGS.waText,{'קישור':signitLink(x.url),'שם':OW.settings.ownerName||''}))}" target="_blank">שליחה שוב</a>
