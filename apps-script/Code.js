@@ -187,7 +187,8 @@ function createSend(k, d) {
     if (ef.length < 400000) x.rec.editFields = d.edit || [];
   }
   withLock_(() => { createRec_(x); indexPut_(x.rec); });
-  return { id: x.rec.id, token: x.rec.token };
+  // מה נשמר לעריכה, כדי שהאפליקציה תציג את זה (בדיקת 16ג)
+  return { id: x.rec.id, token: x.rec.token, orig: !!x.rec.origId, edit: !!x.rec.editFields, gotOrig: d.orig ? String(d.orig).length : 0 };
 }
 
 /** מסמך שחתמתי עליו בעצמי, לשמירה ב-Drive */
