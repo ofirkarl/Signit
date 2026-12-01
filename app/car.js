@@ -525,6 +525,17 @@ async function createNow(){
 }
 
 /* עריכת הסכם שנשלח ועוד לא נחתם (שלב 15): טוען את ההסכם לטופס "הסכם חדש" במצב עריכה */
+/* צפייה בהסכם שממתין לחתימה, כמו שהלקוח יראה אותו. הכותרת והחתימה שלך נלקחות מההגדרות, כמו בתצוגה המקדימה. */
+async function viewContract(id){
+  busy('טוען את ההסכם…');
+  try{
+    const r=await run('getContract',BOOT.k,id),s=OW.settings,f=Object.assign({},r.f||{});
+    if(!f.fromTxt)f.fromTxt=datesText(f);
+    const rec={type:r.type||f.type||'daily',f,clauses:r.clauses||[],damages:r.damages||[],
+      header:{title:'הסכם השאלה רכב מצלמה',line:s.ownerLine,carLine:s.carLine},ownerName:s.ownerName,ownerSig:s.sigDataUrl||'',photoCount:r.photoCount||0};
+    const pages=await renderDoc(rec,{});busy(false);showPages(pages,'צפייה בהסכם');
+  }catch(e){busy(false);toast('ההסכם לא נטען: '+e.message)}
+}
 async function editContract(id){
   busy('טוען את ההסכם…');
   try{
@@ -765,7 +776,8 @@ function renderList(){
         ${x.status==='signed'?`${x.deliver==='whatsapp'?`<button class="btn ${x.waSent?'ghost':'wa'} small" data-wa="${x.id}" style="width:auto">${x.waSent?'שליחה שוב בוואטסאפ':'שליחת ה־PDF בוואטסאפ'}</button>`:''}
          <a class="btn ghost small" href="${x.pdfUrl}" target="_blank">פתיחת PDF</a>
          <a class="btn ghost small" href="${waLink(x.phone,`פרטי רכב המצלמה (רישיון רכב, קוד אימובילייזר ועוד):\n${signitLink(x.url)}\nתודה, ${OW.settings.ownerName||''}`)}" target="_blank">שליחת דף מידע</a>`:
-        `<a class="btn ghost small" href="${waLink(x.phone,fill(OW.settings.waText||DEFAULT_SETTINGS.waText,{'קישור':signitLink(x.url),'שם':OW.settings.ownerName||''}))}" target="_blank">שליחה שוב</a>
+        `<button class="btn ghost small" data-view="${x.id}">צפייה</button>
+         <a class="btn ghost small" href="${waLink(x.phone,fill(OW.settings.waText||DEFAULT_SETTINGS.waText,{'קישור':signitLink(x.url),'שם':OW.settings.ownerName||''}))}" target="_blank">שליחה שוב</a>
          <button class="btn ghost small" data-edit="${x.id}">עריכה</button>
          <button class="btn ghost small" data-copy="${esc(signitLink(x.url))}">העתקת קישור</button>
          <button class="btn ghost small" data-del="${x.id}">ביטול</button>`}
@@ -778,6 +790,7 @@ function renderList(){
   ROOT.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(b.dataset.copy);toast('הקישור הועתק')});
   ROOT.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>cancelMany([b.dataset.del]));
   ROOT.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editContract(b.dataset.edit));
+  ROOT.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>viewContract(b.dataset.view));
   if($('#selOn'))$('#selOn').onclick=()=>{OW.sel=new Set();renderList()};
   if($('#selCancel'))$('#selCancel').onclick=()=>{OW.sel=null;renderList()};
   if($('#selAll'))$('#selAll').onclick=()=>{OW.sel=OW.sel.size===c.length?new Set():new Set(c.map(x=>x.id));renderList()};
