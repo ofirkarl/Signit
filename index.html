@@ -110,7 +110,7 @@ button,label[for]{cursor:pointer}
 #pz{overflow-x:auto;overflow-y:hidden;direction:ltr;touch-action:pan-x pan-y}
 #pages{width:calc(min(920px,100vw - 24px) * var(--z,1));margin:0 auto;padding:14px 12px calc(var(--pb,300px) + 20px);display:grid;gap:22px;box-sizing:content-box}
 .zoomc{position:fixed;bottom:calc(var(--dbh,140px) + 18px);right:12px;z-index:25;display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 10px #0006;overflow:hidden}
-.zoomc button{width:44px;height:40px;border:0;background:transparent;font-size:22px;line-height:1}
+.zoomc button{width:44px;height:40px;border:0;background:transparent;display:grid;place-items:center}.zoomc svg{width:18px;height:18px}
 .zoomc span{min-width:48px;text-align:center;font-size:12px;color:var(--mut);direction:ltr;font-family:var(--mono)}
 .page{position:relative;background:var(--paper);box-shadow:0 2px 18px #0009;border-radius:2px}
 .page canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -136,21 +136,21 @@ button,label[for]{cursor:pointer}
 .f.sig:not(.filled):not(.other)::after,.f.ini:not(.filled):not(.other)::after{content:"חתמו כאן";position:absolute;inset-inline-start:100%;top:50%;transform:translateY(-50%);margin-inline-start:4px;background:var(--tab);color:#fff;font-size:11px;font-weight:700;padding:2px 8px 2px 13px;clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%);white-space:nowrap;pointer-events:none}
 .f.ini:not(.filled):not(.other)::after{content:"ר״ת"}
 #fzrz{position:absolute;width:18px;height:18px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--tab);border:2px solid #fff;box-shadow:0 1px 4px #0004;touch-action:none;cursor:nwse-resize;z-index:2}
-#fab{position:fixed;left:16px;bottom:calc(var(--dbh,140px) + 14px);z-index:31;width:56px;height:56px;border-radius:18px;border:0;background:var(--acc);color:var(--accInk);font-size:30px;line-height:1;box-shadow:0 4px 18px #0008}
+#fab svg{width:28px;height:28px}#fab{display:grid;place-items:center;position:fixed;left:16px;bottom:calc(var(--dbh,140px) + 14px);z-index:31;width:56px;height:56px;border-radius:18px;border:0;background:var(--acc);color:var(--accInk);font-size:30px;line-height:1;box-shadow:0 4px 18px #0008}
 #dbar{position:fixed;inset:auto 0 0 0;z-index:30;background:var(--card);border-top:1px solid var(--line);padding:8px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px #0006}
 #dbar>div{max-width:720px;margin:0 auto}
 #dstat{display:flex;align-items:center;gap:10px;padding:2px 4px 8px}#dstat[hidden]{display:none}
-#dstat .ok{width:30px;height:30px;border-radius:50%;background:#5EEAD41f;color:var(--ok);display:grid;place-items:center;font-weight:800;flex:none}
+#dstat .ok{width:32px;height:32px;border-radius:50%;background:#5EEAD41f;color:var(--ok);display:grid;place-items:center;flex:none;box-shadow:0 0 16px #5EEAD433}#dstat .ok svg{width:18px;height:18px}
 #dstat b{display:block;font-size:15px}#dstat small{display:block;color:var(--mut);font-size:13px}
-.dtabs{display:flex;gap:6px;margin-bottom:8px}
-.dtabs button{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--field);font-size:15px}
+.dtabs{display:flex;gap:4px;margin-bottom:8px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:4px}
+.dtabs button{flex:1;min-height:40px;border-radius:8px;border:0;background:transparent;font-size:15px;font-weight:500;color:var(--mut)}.dtabs button:active{background:var(--b2);color:var(--ink)}
 .drow{display:flex;gap:8px}.drow .btn1{flex:2}.drow .btn2{flex:1}
 /* field panel */
 #fpanel{position:fixed;inset:auto 0 0 0;z-index:35;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 30px #000a;border-radius:20px 20px 0 0;padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
 #fpanel>div{max-width:720px;margin:0 auto}
 #fpanel.min .fzoom,#fpanel.min .fedit{display:none}
 #fpanel.min .fnav{margin-top:6px}
-#fpMin{font-size:18px}
+#fpMin svg{transition:transform .2s}#fpanel.min #fpMin svg{transform:rotate(180deg)}
 @media(max-height:600px){#fpanel .adj,#fpanel .fedit .chips,#fpanel .qtype{display:none}#fpanel{padding-top:6px}.fhead .ib{width:38px;height:38px}}
 .lp{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:3px solid var(--tab);pointer-events:none;animation:lp .4s linear forwards;z-index:5}
 @keyframes lp{from{transform:scale(.3);opacity:.3}to{transform:scale(1);opacity:1}}
@@ -197,7 +197,7 @@ select.chip{padding:0 8px}
 #sheet h2{font-size:20px;margin:0 0 4px}
 .mi{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;border:0;background:transparent;border-bottom:1px solid var(--line);text-align:start;font-size:16px;padding:6px 2px;color:var(--ink);text-decoration:none}
 .mi:last-child{border-bottom:0}
-.mi .i{width:40px;height:40px;border-radius:12px;background:var(--b2);display:grid;place-items:center;font-size:19px;flex:none}
+.mi .i{width:40px;height:40px;border-radius:12px;background:var(--accSoft);color:var(--acc);display:grid;place-items:center;font-size:15px;font-weight:700;flex:none}.mi .i svg{width:22px;height:22px}
 .mi small{display:block;color:var(--mut);font-size:13px;font-weight:400}
 .mi:disabled{opacity:.45}
 .okm{margin-inline-start:auto;font-size:13px;font-weight:700;color:var(--ok);white-space:nowrap}
@@ -337,20 +337,20 @@ body.carsign #v-car>.bar{display:none}
 
 <!-- ============ מסמך ============ -->
 <section class="view" id="v-doc" hidden>
- <header class="bar"><button class="ib own" id="docBack" aria-label="חזרה">→</button><h1 id="docName"></h1><button class="ib own" id="menuB" aria-label="עוד פעולות">⋮</button></header>
+ <header class="bar"><button class="ib own" id="docBack" aria-label="חזרה">→</button><h1 id="docName"></h1><button class="ib own" id="menuB" aria-label="עוד פעולות"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg></button></header>
  <div class="hintbar" id="toolHint" hidden><span>הקישו על הקו במסמך שבו יופיע השדה</span><button id="toolCancel">ביטול</button></div>
  <div class="note" id="noteV" hidden></div>
  <div class="note" id="editV" hidden>עריכת מסמך שנשלח. בשליחה ייווצר קישור חדש, והקישור הקודם יפסיק לעבוד.</div>
- <div class="zoomc" id="zoomC"><button id="zOut" aria-label="הקטנה">−</button><span id="zLbl">100%</span><button id="zIn" aria-label="הגדלה">＋</button></div>
+ <div class="zoomc" id="zoomC"><button id="zOut" aria-label="הקטנה"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><span id="zLbl">100%</span><button id="zIn" aria-label="הגדלה"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
  <div id="pz"><div id="pages"></div></div>
- <button id="fab" class="own" aria-label="הוספת שדה" title="הוספת שדה">＋</button>
+ <button id="fab" class="own" aria-label="הוספת שדה" title="הוספת שדה"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
  <div id="dbar"><div>
   <div class="dtabs"><button data-sheet="fields">שדות <span id="cntF"></span></button><button data-sheet="sign">חתימה</button><button data-sheet="agent" class="own">סוכן</button></div>
-  <div id="dstat" hidden><span class="ok">✓</span><span><b>המסמך הושלם</b><small id="dstatT"></small></span></div>
+  <div id="dstat" hidden><span class="ok"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><span><b>המסמך הושלם</b><small id="dstatT"></small></span></div>
   <div class="drow"><button class="btn2" id="finishB">סיום</button><button class="btn1" id="nextB">מילוי שדות</button></div>
  </div></div>
  <div id="fpanel" hidden><div>
-  <div class="fhead"><b id="fpLbl"></b><span class="pos" id="fpPos"></span><button class="ib" id="fpMin" aria-label="מזעור לקריאת המסמך" title="מזעור לקריאת המסמך">▾</button><button class="ib" id="fpClose" aria-label="סגירה">✕</button></div>
+  <div class="fhead"><b id="fpLbl"></b><span class="pos" id="fpPos"></span><button class="ib" id="fpMin" aria-label="מזעור לקריאת המסמך" title="מזעור לקריאת המסמך"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button class="ib" id="fpClose" aria-label="סגירה"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
   <div class="fzoom" id="fzoom"><canvas id="fzc"></canvas><div id="fzo"></div><div id="fzbox"></div><span id="fzrz" class="own" aria-label="שינוי גודל השדה"></span><span class="zhint own">גררו את המסגרת להזזה, ואת העיגול לשינוי גודל</span></div>
   <div class="fedit" id="fpEdit"></div>
   <div class="fnav"><button class="btn2" id="fpPrev">→ הקודם</button><button class="btn1" id="fpNext">הבא ←</button></div>
@@ -382,10 +382,10 @@ body.carsign #v-car>.bar{display:none}
   <p class="muted">הסיכום נועד לעזור בקריאה ואינו ייעוץ משפטי.</p></div>
  <div class="sp" data-p="finish"><h2>סיום</h2><p class="muted" id="fnLeft" style="margin:0 0 6px"></p>
   <div id="fnMenu">
-   <button class="mi" id="fnDev"><span class="i">⬇</span><span>שמירה במכשיר<small>קובץ PDF חתום בהורדות</small></span></button>
-   <button class="mi" id="fnShare"><span class="i">⇪</span><span>שיתוף הקובץ<small>וואטסאפ, מייל וכל אפליקציה אחרת</small></span></button>
-   <button class="mi" id="fnDrive"><span class="i">☁</span><span>שמירה ב־Drive<small id="fnDriveS">בתיקיית Signit - מסמכים</small></span></button>
-   <button class="mi" id="fnSend"><span class="i">✍</span><span>שליחה לחתימה<small id="fnSendS">קישור לצד השני, והמסמך החתום חוזר אליך</small></span></button>
+   <button class="mi" id="fnDev"><span class="i"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span><span>שמירה במכשיר<small>קובץ PDF חתום בהורדות</small></span></button>
+   <button class="mi" id="fnShare"><span class="i"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></span><span>שיתוף הקובץ<small>וואטסאפ, מייל וכל אפליקציה אחרת</small></span></button>
+   <button class="mi" id="fnDrive"><span class="i"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H7a5 5 0 1 1 1.2-9.9A6 6 0 0 1 19.5 11 4 4 0 0 1 17.5 19Z"/></svg></span><span>שמירה ב־Drive<small id="fnDriveS">בתיקיית Signit - מסמכים</small></span></button>
+   <button class="mi" id="fnSend"><span class="i"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span>שליחה לחתימה<small id="fnSendS">קישור לצד השני, והמסמך החתום חוזר אליך</small></span></button>
   </div>
   <div id="sdForm" hidden>
    <div class="fld"><label for="sdTo">למי (לא חובה)</label><input id="sdTo" placeholder="למשל: הפקת ״הבית״, דנה"></div>
@@ -400,17 +400,17 @@ body.carsign #v-car>.bar{display:none}
   </div>
  </div>
  <div class="sp" data-p="tools"><h2>הוספת שדה</h2><p class="muted" style="margin:0 0 6px">טיפ: לחיצה ארוכה על המסמך מוסיפה שדה טקסט במקום הלחיצה.</p>
-  <button class="mi" data-tool="text"><span class="i">T</span><span>טקסט</span></button>
-  <button class="mi" data-tool="date"><span class="i">📅</span><span>תאריך</span></button>
-  <button class="mi" data-tool="check"><span class="i">✓</span><span>סימון</span></button>
-  <button class="mi" data-tool="sig"><span class="i">✍</span><span>חתימה</span></button>
+  <button class="mi" data-tool="text"><span class="i"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2"/><path d="M12 4v16"/><path d="M9 20h6"/></svg></span><span>טקסט</span></button>
+  <button class="mi" data-tool="date"><span class="i"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span><span>תאריך</span></button>
+  <button class="mi" data-tool="check"><span class="i"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></span><span>סימון</span></button>
+  <button class="mi" data-tool="sig"><span class="i"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span>חתימה</span></button>
   <button class="mi" data-tool="ini"><span class="i">ר״ת</span><span>ראשי תיבות</span></button></div>
  <div class="sp" data-p="menu"><h2 id="mnName">פעולות</h2>
-  <button class="mi" id="mnUndo"><span class="i">↶</span><span>ביטול הפעולה האחרונה</span></button>
-  <button class="mi" id="mnFill"><span class="i">👤</span><span>מילוי מהפרטים שלי</span></button>
+  <button class="mi" id="mnUndo"><span class="i"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></span><span>ביטול הפעולה האחרונה</span></button>
+  <button class="mi" id="mnFill"><span class="i"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span>מילוי מהפרטים שלי</span></button>
   <button class="mi" id="mnIni"><span class="i">ר״ת</span><span>ראשי תיבות בתחתית כל עמוד</span></button>
-  <label class="mi" for="file"><span class="i">📄</span><span>פתיחת מסמך אחר</span></label>
-  <button class="mi" id="mnClose"><span class="i">✕</span><span>סגירת המסמך<small>נשמר כטיוטה, אפשר לחזור אליו</small></span></button></div>
+  <label class="mi" for="file"><span class="i"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg></span><span>פתיחת מסמך אחר</span></label>
+  <button class="mi" id="mnClose"><span class="i"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></span><span>סגירת המסמך<small>נשמר כטיוטה, אפשר לחזור אליו</small></span></button></div>
 </div>
 
 <div class="modal" id="padM" role="dialog" aria-modal="true" aria-labelledby="padT">
@@ -429,7 +429,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-02 12:00';
+const BUILD='2026-12-02 13:00';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -763,7 +763,7 @@ pz.addEventListener('touchmove',e=>{if(!pinch||e.touches.length!==2)return;e.pre
  const z=pinch.z*tdist(t)/pinch.d;cancelAnimationFrame(pinch.raf);pinch.raf=requestAnimationFrame(()=>setZoom(z,(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2))},{passive:false});
 pz.addEventListener('touchend',e=>{if(e.touches.length<2)pinch=null});
 function sizeBar(){const h=$('#dbar').offsetHeight;document.documentElement.style.setProperty('--dbh',h+'px');const fp=$('#fpanel');document.documentElement.style.setProperty('--pb',(fp.hidden?h:fp.offsetHeight)+'px')}
-function setMin(m){$('#fpanel').classList.toggle('min',m);$('#fpMin').textContent=m?'▴':'▾';$('#fpMin').setAttribute('aria-label',m?'הרחבת הפאנל':'מזעור לקריאת המסמך');requestAnimationFrame(sizeBar);if(!m&&FM)renderZoom(byId(FM))}
+function setMin(m){$('#fpanel').classList.toggle('min',m);$('#fpMin').setAttribute('aria-label',m?'הרחבת הפאנל':'מזעור לקריאת המסמך');requestAnimationFrame(sizeBar);if(!m&&FM)renderZoom(byId(FM))}
 $('#fpMin').onclick=()=>setMin(!$('#fpanel').classList.contains('min'));
 new ResizeObserver(sizeBar).observe($('#dbar'));new ResizeObserver(sizeBar).observe($('#fpanel'));
 
