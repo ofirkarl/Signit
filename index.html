@@ -58,7 +58,12 @@ button,label[for]{cursor:pointer}
 .list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .item .h b{flex:1;min-width:0;overflow-wrap:anywhere}.item .h .st{flex:none}
 .acts{display:flex;gap:8px;flex-wrap:wrap}.acts>*{flex:1 1 0;min-width:0;white-space:nowrap}
-.vwacts{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px 0;max-width:760px;margin:0 auto}.vwacts:empty{display:none}.vwacts>*{flex:1 1 auto}
+/* 17B: document viewer. Status line, then one quiet button group, then the pages */
+.vwhead{max-width:760px;margin:0 auto;padding:12px 16px 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.vwhead:empty{display:none}.vwhead .muted{font-size:13px}
+.vwacts{max-width:728px;margin:12px auto 0}.vwacts:empty{display:none}
+@media(max-width:760px){.vwacts{margin:12px 16px 0}}
+.vwacts.grp a{flex:1 1 0;min-height:44px;display:grid;place-items:center;font-size:14px;font-weight:500;color:var(--acc);text-decoration:none;padding:4px 6px;text-align:center;line-height:1.2}
+.vwacts.grp a+button,.vwacts.grp button+a{border-inline-start:1px solid var(--line)}
 #vwPages{padding:12px 12px 40px;max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 #vwPages canvas{width:100%;height:auto;background:var(--paper);border-radius:6px;box-shadow:0 2px 14px #0008}
 #vwName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -354,8 +359,9 @@ body.carsign #v-car>.bar{display:none}
 
 <!-- ============ הודעה ============ -->
 <section class="view" id="v-view" hidden>
- <header class="bar"><button class="ib" data-back aria-label="חזרה">→</button><h1 id="vwName"></h1><button class="ib" id="vwShare" aria-label="שיתוף הקובץ" title="שיתוף הקובץ">⇪</button><button class="ib" id="vwSave" aria-label="שמירה במכשיר" title="שמירה במכשיר">⬇</button></header>
- <div class="vwacts" id="vwActs"></div>
+ <header class="bar"><button class="ib" data-back aria-label="חזרה">→</button><h1 id="vwName"></h1><button class="ib" id="vwShare" aria-label="שיתוף הקובץ" title="שיתוף הקובץ"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button><button class="ib" id="vwSave" aria-label="שמירה במכשיר" title="שמירה במכשיר"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button></header>
+ <div class="vwhead" id="vwHead"></div>
+ <div class="vwacts grp" id="vwActs"></div>
  <div id="vwPages"><p class="muted center" id="vwInfo"></p></div>
 </section>
 <section class="view" id="v-msg" hidden><div class="wrap center"><h1 id="msgH"></h1><p class="muted" id="msgP"></p><div class="row" id="msgA" style="justify-content:center"></div></div></section>
@@ -423,7 +429,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-02 11:00';
+const BUILD='2026-12-02 12:00';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -627,9 +633,10 @@ async function editSent(it){const r=await own('getEditDoc',it.srv.id);
 /* ================= viewer ================= */
 let VW=null;
 async function openViewer(it){const bytes=await itemBytes(it);VW={it,bytes};$('#vwName').textContent=it.name;
- const a=[];if(it.srv&&it.srv.status==='pending')a.push('<button class="btn2" data-v="link">שליחת הקישור לחתימה</button>');
- if(it.srv)a.push(`<a class="btn2" href="${esc(it.srv.folderUrl)}" target="_blank" rel="noopener">פתיחה ב־Drive</a>`);
- if(it.draft&&!it.srv)a.push('<button class="btn2" data-v="del">הסרה מהרשימה</button>');
+ const a=[];if(it.srv&&it.srv.status==='pending')a.push('<button class="pri" data-v="link">שליחת הקישור לחתימה</button>');
+ if(it.srv)a.push(`<a href="${esc(it.srv.folderUrl)}" target="_blank" rel="noopener">פתיחה ב־Drive</a>`);
+ if(it.draft&&!it.srv)a.push('<button class="dng" data-v="del">הסרה מהרשימה</button>');
+ $('#vwHead').innerHTML=it.label?`<span class="st ${esc(it.status)}">${esc(it.label)}</span><span class="muted">${it.meta||''}</span>`:'';
  $('#vwActs').innerHTML=a.join('');const box=$('#vwPages');box.innerHTML='<p class="muted center"><span class="spin"></span>טוען…</p>';go('view');
  try{const pdf=await pdfjsLib.getDocument({data:bytes.slice(),cMapUrl:PDFJS_DATA+'cmaps/',cMapPacked:true,standardFontDataUrl:PDFJS_DATA+'standard_fonts/'}).promise;box.innerHTML='';
   const W=Math.min(760,innerWidth)*Math.min(devicePixelRatio||1,2.5);
