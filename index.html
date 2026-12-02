@@ -46,7 +46,7 @@ button,label[for]{cursor:pointer}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 auto}
 .mt{margin-top:12px}
 .selbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.selbar>*{flex:none}
-.selbox{display:flex;align-items:center;flex:none}.selbox input{width:22px;height:22px;margin:0}
+.selbox{display:flex;align-items:center;flex:none}.selbox input{width:22px;height:22px;margin:0;accent-color:var(--acc)}
 .muted{color:var(--mut);font-size:14px}
 .sec{font-size:13px;color:var(--mut);margin:24px 4px 8px;font-weight:500;letter-spacing:.4px}
 .fld{display:grid;gap:4px;margin-bottom:12px}
@@ -55,7 +55,7 @@ button,label[for]{cursor:pointer}
 .fld textarea{min-height:110px;resize:vertical;line-height:1.5}
 .ltr{direction:ltr;text-align:left}
 .secret{-webkit-text-security:disc}
-.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .item .h b{flex:1;min-width:0;overflow-wrap:anywhere}.item .h .st{flex:none}
 .acts{display:flex;gap:8px;flex-wrap:wrap}.acts>*{flex:1 1 0;min-width:0;white-space:nowrap}
 .vwacts{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px 0;max-width:760px;margin:0 auto}.vwacts:empty{display:none}.vwacts>*{flex:1 1 auto}
@@ -64,8 +64,31 @@ button,label[for]{cursor:pointer}
 #vwName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .item{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
 .item>.muted{display:block;margin-top:2px;font-size:13px}
-.item .acts>*,.item .row>*{min-height:40px;border-radius:10px;font-size:14px;padding:0 10px}
-.item .h .st{align-self:center}
+/* 17B: documents page. 8-point spacing; one filled button per screen, quiet button groups inside the cards */
+.opencard .btn1{min-height:52px;font-size:17px}.opencard .btn1 svg{width:22px;height:22px;flex:none}
+.opencard .tip{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:13px;line-height:1.5}.opencard .tip svg{width:16px;height:16px;flex:none;margin-top:2px}
+.sechead{display:flex;align-items:center;gap:8px;margin:32px 4px 8px;min-height:40px}.sechead .sec{margin:0;flex:1}
+#docsSel{margin:0;gap:4px}
+.tbtn{min-height:40px;padding:0 12px;border-radius:10px;border:0;background:transparent;color:var(--acc);font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.tbtn svg{width:18px;height:18px}.tbtn:active{background:var(--accSoft)}
+#docsSel.on{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;max-width:696px;margin:0 auto;background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 12px;box-shadow:0 8px 28px #000a;flex-wrap:nowrap}
+#docsSel.on .cnt{flex:1;padding-inline-start:8px;font-weight:500;white-space:nowrap}
+#docsSel .btn1{min-height:44px;padding:0 16px;font-size:14px;border-radius:12px}
+.btn1.dngf{background:var(--bad);color:#2A0B0B}
+#v-docs.selmode .wrap{padding-bottom:96px}
+#docsInfo:empty{display:none}
+#docsL{gap:12px}
+#docsDraft .item{margin-bottom:8px}
+.doc .h{display:flex;gap:12px;align-items:flex-start;justify-content:flex-start}
+.doc .fi{width:40px;height:40px;border-radius:12px;background:var(--b2);color:var(--mut);display:grid;place-items:center;flex:none}.doc .fi svg{width:22px;height:22px}
+.doc.s-signed .fi,.doc.s-self .fi{background:#5EEAD414;color:var(--ok)}.doc.s-pending .fi,.doc.s-draft .fi{background:#FBBF2414;color:var(--warn)}
+.doc .tt{flex:1;min-width:0}.doc .tt b{display:block;overflow-wrap:anywhere;line-height:1.35}
+.doc .ln{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:4px}.doc .ln .muted{font-size:13px}
+.doc .selbox{align-self:center}
+.grp{display:flex;margin-top:12px;background:var(--field);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.grp button{flex:1 1 0;min-width:0;min-height:44px;border:0;background:transparent;font-size:14px;font-weight:500;color:var(--ink);line-height:1.2;padding:4px 6px}
+.grp button+button{border-inline-start:1px solid var(--line)}
+.grp .pri{color:var(--acc)}.grp .dng{color:var(--bad)}.grp button:active{background:var(--accSoft)}
 #docsDraft .item{border-color:transparent;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(135deg,var(--warn),transparent 55%) border-box}
 .item .h{display:flex;gap:10px;align-items:baseline;justify-content:space-between}
 .item b{font-size:16px;font-weight:500}
@@ -263,12 +286,13 @@ body.carsign #v-car>.bar{display:none}
 <section class="view" id="v-docs" hidden>
  <header class="bar"><button class="ib" data-back aria-label="חזרה למסך הבית" title="חזרה">→</button><h1>מסמכים</h1><button class="ib" data-go="settings" aria-label="הגדרות" title="הגדרות"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></header>
  <div class="wrap">
-  <label class="btn1 wide" for="file">פתיחת PDF מהמכשיר</label>
-  <p class="muted">אפשר גם לשתף לכאן PDF ישירות מוואטסאפ או מהמייל: שיתוף ← Signit.</p>
+  <div class="card opencard">
+   <label class="btn1 wide" for="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg>פתיחת PDF מהמכשיר</label>
+   <p class="muted tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>אפשר גם לשתף לכאן PDF ישירות מוואטסאפ או מהמייל: שיתוף ← Signit.</span></p>
+  </div>
   <div id="docsDraft"></div>
-  <div class="sec">המסמכים שלי</div>
+  <div class="sechead"><span class="sec">המסמכים שלי</span><div class="selbar" id="docsSel"></div></div>
   <p class="muted" id="docsInfo"></p>
-  <div class="selbar" id="docsSel"></div>
   <ul class="list" id="docsL"></ul>
  </div>
 </section>
@@ -399,7 +423,10 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-02 10:00';
+const BUILD='2026-12-02 11:00';
+const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
+const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
+const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -531,8 +558,8 @@ let dT;function saveDraft(){if(!S.bytes||MODE!=='owner')return;clearTimeout(dT);
 async function draftCard(box,d){if(!d||!d.bytes){box.innerHTML='';return}const dn=d.done||[],fin=dn.length>0,when=new Date(fin&&d.doneAt||d.at).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'});
  const pill=!fin?'<span class="st draft">טיוטה</span>':dn.includes('send')?'<span class="st pending">נשלח · ממתין לחתימה</span>':'<span class="st signed">הושלם</span>';
  const sub=!fin?`נשמרה ${esc(when)}`:`${esc(doneText(dn))} · ${esc(when)}`+(dn.includes('send')?'<br>המסמך החתום יחזור אליך ל־Drive ויופיע ברשימה למטה':'');
- box.innerHTML=`<div class="item${fin?' fin':''}"><div class="h"><b></b>${pill}</div><span class="muted">${sub}</span><div class="row mt">${fin?'<button class="btn2" data-a="open">פתיחה</button><button class="btn2" data-a="del">הסרה מהרשימה</button>':'<button class="btn1" data-a="open">המשך עריכה</button><button class="btn2" data-a="del">מחיקה</button>'}</div></div>`;
- box.querySelector('b').textContent=d.name+'.pdf';box.querySelector('[data-a=open]').onclick=()=>openBytes(d.bytes,d.name,d);box.querySelector('[data-a=del]').onclick=()=>{IDB.clear();box.innerHTML=''}}
+ box.innerHTML=`<div class="item doc s-${!fin?'draft':dn.includes('send')?'pending':'signed'}${fin?' fin':''}"><div class="h"><span class="fi">${ICDOC}</span><div class="tt"><b></b><div class="ln">${pill}<span class="muted">${sub}</span></div></div></div><div class="grp">${fin?'<button class="pri" data-a="open">פתיחה</button><button data-a="del">הסרה מהרשימה</button>':'<button class="pri" data-a="open">המשך עריכה</button><button class="dng" data-a="del">מחיקה</button>'}</div></div>`;
+ box.querySelector('b').textContent=d.name;box.querySelector('[data-a=open]').onclick=()=>openBytes(d.bytes,d.name,d);box.querySelector('[data-a=del]').onclick=()=>{IDB.clear();box.innerHTML=''}}
 
 /* ================= home & documents list ================= */
 const STL={pending:'ממתין לחתימה',signed:'נחתם',self:'חתמתי ושמרתי'};
@@ -545,12 +572,12 @@ let DRAFT=null,ITEMS=[],DSEL=null; // DSEL: מצב בחירה של כמה מסמ
 function rowHtml(it,i){const pill=`<span class="st ${esc(it.status)}">${esc(it.label)}</span>`,sid=it.srv&&it.srv.id;
  const box=DSEL&&sid?`<label class="selbox"><input type="checkbox" data-sel="${esc(sid)}" ${DSEL.has(sid)?'checked':''} aria-label="בחירת ${esc(it.name)}"></label>`:'';
  const pend=it.srv&&it.srv.status==='pending',ed=pend&&it.srv.editable;
- const acts=DSEL?'':`<div class="acts mt"><button class="btn1" data-a="view">צפייה</button>${ed?'<button class="btn2" data-a="sedit">עריכה</button>':`<button class="btn2" data-a="edit">${pend?'פתיחת עותק':'עריכה מחודשת'}</button>`}${sid?`<button class="btn2" data-a="cancel">${it.srv.status==='pending'?'ביטול':'מחיקה'}</button>`:''}</div>`;
- return `<li class="item" data-i="${i}"><div class="h">${box}<b>${esc(it.name)}</b>${pill}</div><span class="muted">${it.meta}</span>${acts}</li>`}
+ const acts=DSEL?'':`<div class="grp"><button class="pri" data-a="view">צפייה</button>${ed?'<button data-a="sedit">עריכה</button>':`<button data-a="edit">${pend?'פתיחת עותק':'עריכה מחודשת'}</button>`}${sid?`<button class="dng" data-a="cancel">${it.srv.status==='pending'?'ביטול':'מחיקה'}</button>`:''}</div>`;
+ return `<li class="item doc s-${esc(it.status)}" data-i="${i}"><div class="h">${box}<span class="fi">${ICDOC}</span><div class="tt"><b>${esc(it.name)}</b><div class="ln">${pill}<span class="muted">${it.meta}</span></div></div></div>${acts}</li>`}
 /* שורת הבחירה מעל הרשימה (שלב 16ב): בחירה של כמה מסמכים, ביטול שלהם, ורענון (בונה את הרשימה מחדש בשרת) */
-function renderSel(){const n=ITEMS.filter(x=>x.srv).length,el=$('#docsSel');if(!n||!S.srv){el.innerHTML='';return}
- el.innerHTML=DSEL?`<b>נבחרו ${DSEL.size}</b><button class="btn2" data-s="all">${DSEL.size===n?'ניקוי הבחירה':'בחירת הכול'}</button><button class="btn2" data-s="off">סיום בחירה</button>${DSEL.size?`<button class="btn1" data-s="del">ביטול ${DSEL.size===1?'המסמך שנבחר':DSEL.size+' מסמכים'}</button>`:''}`
-  :`<button class="btn2" data-s="on">בחירה של כמה מסמכים</button><button class="btn2" data-s="refresh">רענון</button>`}
+function renderSel(){const n=ITEMS.filter(x=>x.srv).length,el=$('#docsSel'),on=!!(DSEL&&n&&S.srv);el.classList.toggle('on',on);$('#v-docs').classList.toggle('selmode',on);if(!n||!S.srv){el.innerHTML='';return}
+ el.innerHTML=DSEL?`<span class="cnt">נבחרו ${DSEL.size}</span><button class="tbtn" data-s="all">${DSEL.size===n?'ניקוי':'הכול'}</button><button class="tbtn" data-s="off">סיום</button>${DSEL.size?`<button class="btn1 dngf" data-s="del">ביטול ${DSEL.size===1?'המסמך':DSEL.size+' מסמכים'}</button>`:''}`
+  :`<button class="tbtn" data-s="on">${ICSEL}בחירה</button><button class="tbtn" data-s="refresh">${ICREF}רענון</button>`}
 $('#docsSel').addEventListener('click',async e=>{const b=e.target.closest('[data-s]');if(!b)return;const a=b.dataset.s,ids=ITEMS.filter(x=>x.srv).map(x=>x.srv.id);
  if(a==='on')DSEL=new Set();else if(a==='off')DSEL=null;else if(a==='all')DSEL=DSEL.size===ids.length?new Set():new Set(ids);
  else if(a==='del'){cancelDocsUI([...DSEL]);return}
