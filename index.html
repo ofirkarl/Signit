@@ -32,9 +32,12 @@ button,label[for]{cursor:pointer}
 .wrap{max-width:720px;margin:0 auto;padding:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
 .hero{display:flex;gap:14px;align-items:center;width:100%;text-align:start;border:0;background:transparent;padding:0}
-.hero .ic{width:58px;height:58px;border-radius:16px;display:grid;place-items:center;font-size:28px;flex:none}
+.hero .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none;background:var(--accSoft);color:var(--acc)}.hero .ic svg{width:26px;height:26px}
+.ico{width:22px;height:22px}
+.card.glow{background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(135deg,var(--acc),transparent 60%) border-box;border:1px solid transparent}
+#v-home .sec:first-child{margin-top:6px}
 .hero h2{margin:0;font-size:20px;font-weight:500;line-height:1.2}.hero p{margin:3px 0 0;color:var(--mut);font-size:14px}
-.hero .go{margin-inline-start:auto;color:var(--mut);font-size:22px}
+.hero .go{margin-inline-start:auto;color:var(--mut);font-size:26px;line-height:1}
 .btn1,.btn2{min-height:50px;border-radius:12px;padding:0 16px;font-weight:700;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;text-align:center;line-height:1.2}
 .btn1{background:var(--acc);color:var(--accInk);border:0}
 .btn2{background:var(--b2);color:var(--ink);border:0}
@@ -45,7 +48,7 @@ button,label[for]{cursor:pointer}
 .selbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.selbar>*{flex:none}
 .selbox{display:flex;align-items:center;flex:none}.selbox input{width:22px;height:22px;margin:0}
 .muted{color:var(--mut);font-size:14px}
-.sec{font-size:14px;color:var(--mut);margin:24px 4px 8px;font-weight:500}
+.sec{font-size:13px;color:var(--mut);margin:24px 4px 8px;font-weight:500;letter-spacing:.4px}
 .fld{display:grid;gap:4px;margin-bottom:12px}
 .fld label{font-size:14px;font-weight:500}
 .fld input,.fld textarea{min-height:48px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--field);font-size:16px;width:100%}
@@ -60,8 +63,12 @@ button,label[for]{cursor:pointer}
 #vwPages canvas{width:100%;height:auto;background:var(--paper);border-radius:6px;box-shadow:0 2px 14px #0008}
 #vwName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .item{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.item>.muted{display:block;margin-top:2px;font-size:13px}
+.item .acts>*,.item .row>*{min-height:40px;border-radius:10px;font-size:14px;padding:0 10px}
+.item .h .st{align-self:center}
+#docsDraft .item{border-color:transparent;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(135deg,var(--warn),transparent 55%) border-box}
 .item .h{display:flex;gap:10px;align-items:baseline;justify-content:space-between}
-.item b{font-size:16px}
+.item b{font-size:16px;font-weight:500}
 .st{font-size:13px;font-weight:500;white-space:nowrap;border-radius:999px;padding:2px 2px;display:inline-flex;align-items:center;gap:6px}.st::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;flex:none}
 .st.pending{color:var(--warn)}.st.draft{color:var(--mut)}.st.draft::before{box-shadow:none}.st.signed{color:var(--ok)}.st.self{color:var(--acc)}
 .conn{font-weight:700}.conn.on{color:var(--ok)}.conn.off{color:var(--mut)}
@@ -226,11 +233,12 @@ body.carsign #v-car>.bar{display:none}
 
 <!-- ============ בית ============ -->
 <section class="view" id="v-home" hidden>
- <header class="bar"><span class="brand"><img src="icon-192.png" alt=""><h1>Signit</h1></span><span style="flex:1"></span><button class="ib" data-go="settings" aria-label="הגדרות" title="הגדרות">⚙</button></header>
+ <header class="bar"><span class="brand"><img src="icon-192.png" alt=""><h1>Signit</h1></span><span style="flex:1"></span><button class="ib" data-go="settings" aria-label="הגדרות" title="הגדרות"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></header>
  <div class="wrap">
-  <div class="card"><button class="hero" data-go="car"><span><h2>הסכמי רכב</h2><p>הסכם חדש, רשימת הסכמים ותמונות הרכב</p></span><span class="go">‹</span></button></div>
+  <div class="sec">מה עושים היום</div>
+  <div class="card glow"><button class="hero" data-go="car"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16V8a1 1 0 0 1 1-1h10l3 4h3a1 1 0 0 1 1 1v4"/><path d="M3 16h2m4 0h6m4 0h2"/><circle cx="7" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/><path d="M14 7v4h3"/></svg></span><span><h2>הסכמי רכב</h2><p>הסכם חדש, רשימת הסכמים ותמונות הרכב</p></span><span class="go">‹</span></button></div>
   <div class="card">
-   <button class="hero" data-go="docs"><span><h2>מסמכים לחתימה</h2><p>מילוי וחתימה על PDF, שליחה לחתימה וסיכום תנאים</p></span><span class="go">‹</span></button>
+   <button class="hero" data-go="docs"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg></span><span><h2>מסמכים לחתימה</h2><p>מילוי וחתימה על PDF, שליחה לחתימה וסיכום תנאים</p></span><span class="go">‹</span></button>
    <div class="row mt"><label class="btn1" for="file">פתיחת PDF</label><button class="btn2" data-go="docs">המסמכים שלי</button></div>
   </div>
  </div>
@@ -253,7 +261,7 @@ body.carsign #v-car>.bar{display:none}
 
 <!-- ============ מסמכים ============ -->
 <section class="view" id="v-docs" hidden>
- <header class="bar"><button class="ib" data-back aria-label="חזרה למסך הבית" title="חזרה">→</button><h1>מסמכים</h1><button class="ib" data-go="settings" aria-label="הגדרות" title="הגדרות">⚙</button></header>
+ <header class="bar"><button class="ib" data-back aria-label="חזרה למסך הבית" title="חזרה">→</button><h1>מסמכים</h1><button class="ib" data-go="settings" aria-label="הגדרות" title="הגדרות"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></header>
  <div class="wrap">
   <label class="btn1 wide" for="file">פתיחת PDF מהמכשיר</label>
   <p class="muted">אפשר גם לשתף לכאן PDF ישירות מוואטסאפ או מהמייל: שיתוף ← Signit.</p>
@@ -391,7 +399,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-01 09:30';
+const BUILD='2026-12-02 10:00';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -521,7 +529,7 @@ const IDB={db:null,async open(){if(this.db)return this.db;return this.db=await n
  async clear(){try{const db=await this.open();db.transaction('d','readwrite').objectStore('d').delete('draft')}catch(e){}}};
 let dT;function saveDraft(){if(!S.bytes||MODE!=='owner')return;clearTimeout(dT);dT=setTimeout(()=>IDB.put({bytes:S.bytes,name:S.name,fields:S.fields,summary:S.summary,done:[...S.doneActs],doneAt:S.doneAt||0,out:S.outBytes||null,editSend:S.editSend||null,at:Date.now()}),600)}
 async function draftCard(box,d){if(!d||!d.bytes){box.innerHTML='';return}const dn=d.done||[],fin=dn.length>0,when=new Date(fin&&d.doneAt||d.at).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'});
- const pill=!fin?'<span class="st draft">טיוטה</span>':dn.includes('send')?'<span class="st pending">נשלח · ממתין לחתימה</span>':'<span class="st signed">הושלם ✓</span>';
+ const pill=!fin?'<span class="st draft">טיוטה</span>':dn.includes('send')?'<span class="st pending">נשלח · ממתין לחתימה</span>':'<span class="st signed">הושלם</span>';
  const sub=!fin?`נשמרה ${esc(when)}`:`${esc(doneText(dn))} · ${esc(when)}`+(dn.includes('send')?'<br>המסמך החתום יחזור אליך ל־Drive ויופיע ברשימה למטה':'');
  box.innerHTML=`<div class="item${fin?' fin':''}"><div class="h"><b></b>${pill}</div><span class="muted">${sub}</span><div class="row mt">${fin?'<button class="btn2" data-a="open">פתיחה</button><button class="btn2" data-a="del">הסרה מהרשימה</button>':'<button class="btn1" data-a="open">המשך עריכה</button><button class="btn2" data-a="del">מחיקה</button>'}</div></div>`;
  box.querySelector('b').textContent=d.name+'.pdf';box.querySelector('[data-a=open]').onclick=()=>openBytes(d.bytes,d.name,d);box.querySelector('[data-a=del]').onclick=()=>{IDB.clear();box.innerHTML=''}}

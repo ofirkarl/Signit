@@ -765,9 +765,9 @@ function photosModal(x){
 function renderList(){
   const c=OW.contracts,S=OW.sel;
   shell(`${c.length?`<div class="selbar">${S?`<b>נבחרו ${S.size}</b><button class="btn ghost small" id="selAll">${S.size===c.length?'ניקוי הבחירה':'בחירת הכול'}</button><button class="btn ghost small" id="selCancel">סיום בחירה</button>${S.size?`<button class="btn main small" id="selDel">מחיקת ${S.size===1?'ההסכם שנבחר':S.size+' הסכמים'}</button>`:''}`:`<button class="btn ghost small" id="selOn">בחירה של כמה הסכמים</button>`}</div>`:''}
-  <div class="card${S?' selmode':''}">${c.length?c.map(x=>`
+  <div class="lst${S?' selmode':''}">${c.length?c.map(x=>`
     <div class="list-item">${S?`<label class="selbox"><input type="checkbox" data-sel="${x.id}" ${S.has(x.id)?'checked':''} aria-label="בחירת ההסכם של ${esc(x.to)}"></label>`:''}<div style="flex:1">
-      <div style="font-weight:800">${esc(x.to)}</div>
+      <div class="nm">${esc(x.to)}</div>
       <div class="sub">${x.type==='monthly'?'חודשי':'יומי'} · ${esc(dmyShort(x.from))}${x.until&&x.until!==x.from?' – '+esc(dmyShort(x.until)):''}</div>
       ${x.status==='signed'?`<div class="sub">נחתם ע"י ${esc(x.signer)} · ${new Date(x.signedAt).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}</div>`:''}
       ${x.status==='signed'&&x.deliver==='whatsapp'?`<div class="sub" style="color:${x.waSent?'var(--ok)':'var(--wait)'};font-weight:700">${x.waSent?'ההסכם נשלח ללקוח בוואטסאפ':'הלקוח ביקש לקבל את ההסכם בוואטסאפ: '+esc(x.waPhone)}</div>`:''}
@@ -785,9 +785,9 @@ function renderList(){
          <button class="btn ghost small" data-del="${x.id}">ביטול</button>`}
       </div></div>
       <span class="pill ${x.status==='signed'&&!(x.deliver==='whatsapp'&&!x.waSent)?'done':'wait'}">${x.status!=='signed'?'ממתין':x.deliver==='whatsapp'&&!x.waSent?'לשליחה':'נחתם'}</span>
-    </div>`).join(''):'<p class="center sub">עוד אין הסכמים. ההסכם הראשון יופיע כאן.</p>'}</div>
-    <button class="btn ghost small" id="refresh">רענון</button>
-    ${OW.folderUrl?`<a class="btn ghost small" href="${OW.folderUrl}" target="_blank">תיקיית ההסכמים ב-Drive</a>`:''}`);
+    </div>`).join(''):'<div class="card"><p class="center sub" style="margin:0">עוד אין הסכמים. ההסכם הראשון יופיע כאן.</p></div>'}</div>
+    <div class="acts"><button class="btn ghost small" id="refresh">רענון</button>
+    ${OW.folderUrl?`<a class="btn ghost small" href="${OW.folderUrl}" target="_blank">תיקיית ההסכמים ב-Drive</a>`:''}</div>`);
   qUI();
   ROOT.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(b.dataset.copy);toast('הקישור הועתק')});
   ROOT.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>cancelMany([b.dataset.del]));
