@@ -9,6 +9,17 @@
   --mono:"IBM Plex Mono",ui-monospace,monospace;
   color-scheme:dark;
 }
+/* 17E: the customer signing screen is light. Same values as body.carsign in index.html. */
+:host(.light){
+  --paper:#F5F6FB; --card:#fff; --card2:#F0F2F8; --field:#fff; --ink:#1A1D33; --muted:#5F6480; --line:#E2E5F0;
+  --acc:#4F63E0; --accInk:#fff; --accSoft:#4F63E01a; --b2:#ECEEF6;
+  --yellow-soft:#B7791F1a; --wait:#B7791F; --green:#0F8A6E; --red:#D64545; --ok:#0F8A6E;
+  color-scheme:light;
+}
+:host(.light) .pill::before{box-shadow:none}
+:host(.light) .pages img{box-shadow:0 1px 3px #1A1D3322,0 6px 20px #1A1D3314}
+:host(.light) .big-ok{box-shadow:none}
+:host(.light) .toast{box-shadow:0 8px 24px #1A1D3333}
 *{box-sizing:border-box}
 :host{display:block;margin:0;background:var(--paper);color:var(--ink);font-family:Rubik,Heebo,Arial,sans-serif;font-size:16px;line-height:1.5}
 :host{padding-bottom:90px}

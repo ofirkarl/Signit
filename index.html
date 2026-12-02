@@ -17,6 +17,13 @@
 <style>
 /* 17A, "midnight": one palette for the whole app (app/car.css copies it). --paper stays white for anything that shows a PDF or a signature. */
 :root{--bg:#0E1020;--card:#171A2E;--card2:#1E2238;--line:#262A45;--field:#0E1020;--ink:#E6E8F5;--mut:#9599B8;--acc:#8EA2FF;--accInk:#0E1236;--accSoft:#8EA2FF1f;--b2:#262A45;--paper:#fff;--pen:#1f37c4;--tab:#ff6a2b;--ok:#5EEAD4;--warn:#FBBF24;--bad:#F87171;--mono:"IBM Plex Mono",ui-monospace,monospace;--navh:0px;color-scheme:dark}
+/* 17E: customers and signers (?s=… document, ?c=… car) see a light version of the same palette. app/car.css has the same values in :host(.light). */
+:root:has(>body.signer),:root:has(>body.carsign),body.signer,body.carsign{--bg:#F5F6FB;--card:#fff;--card2:#F0F2F8;--line:#E2E5F0;--field:#fff;--ink:#1A1D33;--mut:#5F6480;--acc:#4F63E0;--accInk:#fff;--accSoft:#4F63E01a;--b2:#ECEEF6;--ok:#0F8A6E;--warn:#B7791F;--bad:#D64545;color-scheme:light}
+body.signer .st::before,body.carsign .st::before{box-shadow:none}
+body.signer .page{box-shadow:0 1px 3px #1A1D3322,0 6px 24px #1A1D3314}
+body.signer #dbar,body.signer #fpanel{box-shadow:0 -6px 24px #1A1D331a}
+body.signer .zoomc,body.signer #fab{box-shadow:0 4px 14px #1A1D3322}
+body.signer #toast{box-shadow:0 8px 24px #1A1D3333}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,Heebo,Arial,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -429,7 +436,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-02 14:30';
+const BUILD='2026-12-02 15:00';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -1133,6 +1140,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdat
 renderSig();
 if(MODE==='signer'){history.replaceState({v:'msg'},'');startSigner()}
 else if(CARSIGN){document.body.classList.add('carsign');history.replaceState({v:'car'},'');show('car')}
+if(MODE==='signer'||CARSIGN){const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content='#F5F6FB'}
 else{
  const start=(location.hash||'').replace('#','');history.replaceState({v:'home'},'',location.pathname);show('home');
  if(['car','docs','settings'].includes(start))go(start);

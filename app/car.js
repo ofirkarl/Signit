@@ -18,6 +18,7 @@ function mount(host, cfg) {
 }
 /* sign(host, {url, id, t}): shows the signing screen for one agreement (the customer's link). */
 function sign(host, cfg) {
+  host.classList.add('light'); // 17E: customers see the light palette (car.css :host(.light))
   attach(host);
   BOOT = { mode: 'sign', id: cfg.id, t: cfg.t, url: cfg.url };
   signStart();
