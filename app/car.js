@@ -770,8 +770,8 @@ function renderList(){
       <div style="font-weight:800">${esc(x.to)}</div>
       <div class="sub">${x.type==='monthly'?'חודשי':'יומי'} · ${esc(dmyShort(x.from))}${x.until&&x.until!==x.from?' – '+esc(dmyShort(x.until)):''}</div>
       ${x.status==='signed'?`<div class="sub">נחתם ע"י ${esc(x.signer)} · ${new Date(x.signedAt).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}</div>`:''}
-      ${x.status==='signed'&&x.deliver==='whatsapp'?`<div class="sub" style="color:${x.waSent?'var(--ok)':'#8A6500'};font-weight:700">${x.waSent?'ההסכם נשלח ללקוח בוואטסאפ':'הלקוח ביקש לקבל את ההסכם בוואטסאפ: '+esc(x.waPhone)}</div>`:''}
-      <div class="sub" data-qp="${x.id}" style="color:#8A6500;font-weight:700"></div>
+      ${x.status==='signed'&&x.deliver==='whatsapp'?`<div class="sub" style="color:${x.waSent?'var(--ok)':'var(--wait)'};font-weight:700">${x.waSent?'ההסכם נשלח ללקוח בוואטסאפ':'הלקוח ביקש לקבל את ההסכם בוואטסאפ: '+esc(x.waPhone)}</div>`:''}
+      <div class="sub" data-qp="${x.id}" style="color:var(--wait);font-weight:700"></div>
       <div class="acts">
         <button class="btn ghost small" data-ph="${x.id}">תמונות${x.photoCount?` (${x.photoCount})`:''}</button>
         ${x.status==='signed'?`${x.deliver==='whatsapp'?`<button class="btn ${x.waSent?'ghost':'wa'} small" data-wa="${x.id}" style="width:auto">${x.waSent?'שליחה שוב בוואטסאפ':'שליחת ה־PDF בוואטסאפ'}</button>`:''}
@@ -838,7 +838,7 @@ function renderSettings(){
   const s=OW.settings;
   shell(`
   <div class="card"><h2>החתימה שלך</h2>
-    ${s.sigDataUrl?`<div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center"><img src="${s.sigDataUrl}" style="max-height:80px;max-width:100%"></div><p class="hint">זו החתימה שמוטמעת בכל הסכם. לחתימה חדשה, חתמו למטה.</p>`:'<p class="hint">חתמו פעם אחת. החתימה תוטמע בכל ההסכמים.</p>'}
+    ${s.sigDataUrl?`<div style="background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center"><img src="${s.sigDataUrl}" style="max-height:80px;max-width:100%"></div><p class="hint">זו החתימה שמוטמעת בכל הסכם. לחתימה חדשה, חתמו למטה.</p>`:'<p class="hint">חתמו פעם אחת. החתימה תוטמע בכל ההסכמים.</p>'}
     <div class="sigpad" id="ownPad"></div>
     <button class="btn ghost small" id="clrOwn" style="margin-top:8px">ניקוי</button>
   </div>
@@ -913,7 +913,7 @@ function renderSettings(){
   drawCust();
   const INFO=JSON.parse(JSON.stringify(s.infoItems||[{title:'רישיון רכב',text:'',photoId:''},{title:'קוד אימובילייזר',text:'',photoId:''}]));
   const drawInfo=()=>{
-    $('#infoList').innerHTML=INFO.map((it,i)=>`<div class="card" style="margin:0 0 10px;background:#fff">
+    $('#infoList').innerHTML=INFO.map((it,i)=>`<div class="card" style="margin:0 0 10px">
       <div class="row"><label class="f"><span>כותרת</span><input data-it="${i}" value="${esc(it.title)}"></label><button class="x" data-ir="${i}" aria-label="מחיקה" style="flex:none">×</button></div>
       <label class="f"><span>טקסט</span><textarea data-ix="${i}" style="min-height:60px">${esc(it.text||'')}</textarea></label>
       <div style="display:flex;gap:10px;align-items:center">${it.thumb?`<img src="${it.thumb}" style="width:60px;height:60px;object-fit:cover;border-radius:8px">`:''}
