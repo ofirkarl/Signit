@@ -443,7 +443,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 02:30';
+const BUILD='2026-12-10 03:15';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -945,7 +945,9 @@ $$('[data-tool]').forEach(b=>b.onclick=()=>{closeSheet();setTool(b.dataset.tool)
 
 /* ================= field mode: zoomed view + previous/next ================= */
 let FM=null;
-function openField(f){if(!f)return;if(sheetName){hideSheet();swapLayer('field')}else if(!FM)pushLayer('field');showField(f)}
+function openField(f){if(!f)return;if(sheetName){hideSheet();swapLayer('field')}else if(!FM)pushLayer('field');showField(f);signerPad(f)}
+/* החותם: הקשה על שדה חתימה פותחת מיד את חלון החתימה */
+function signerPad(f){if(MODE!=='signer'||!f||(f.type!=='sig'&&f.type!=='ini'))return;openPad(f.type,()=>{snap();f.value=true;refreshField(f);renderFP();saveDraft()})}
 function showField(f){if(S.tool)setTool(null);FM=f.id;if(!f.seen){f.seen=1;const pe=$(`#pages .f[data-id="${f.id}"]`);if(pe)pe.classList.add('seen');saveDraft()}$('#fpanel').hidden=false;$('#zoomC').hidden=true;$('#dbar').hidden=true;$('#fab').hidden=true;
  $$('#pages .f.cur').forEach(e=>e.classList.remove('cur'));const fe=$(`#pages .f[data-id="${f.id}"]`);if(fe){fe.classList.add('cur');scrollToField(fe)}renderFP()}
 function hideField(){FM=null;$('#fpanel').hidden=true;$('#zoomC').hidden=false;$('#dbar').hidden=false;$('#fab').hidden=MODE!=='owner';$$('#pages .f.cur').forEach(e=>e.classList.remove('cur'));updateBar()}
@@ -954,12 +956,12 @@ function scrollToField(fe){const rr=fe.getBoundingClientRect();if(rr.left<0||rr.
  if(r.top<top||r.bottom>top+avail)window.scrollBy({top:r.top-top-avail/3,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 function stepField(d){const all=sorted(),pos=all.findIndex(x=>x.id===FM),L=all.filter(inScope);
  const c=d>0?L.find(x=>all.indexOf(x)>pos):[...L].reverse().find(x=>all.indexOf(x)<pos);
- if(c){showField(c);return}
+ if(c){showField(c);if(!hasVal(c))signerPad(c);return}
  if(d>0){if(MODE==='signer'){closeField();submitSigned()}else{hideField();swapLayer('sheet');showSheet('finish')}}}
 $('#fpPrev').onclick=()=>stepField(-1);$('#fpNext').onclick=()=>stepField(1);$('#fpClose').onclick=closeField;
 function renderFP(){const f=byId(FM);if(!f)return;const all=sorted().filter(inScope),i=all.findIndex(x=>x.id===f.id);
  $('#fpLbl').textContent=lbl(f);$('#fpPos').textContent=i>=0?`${i+1} מתוך ${all.length}`:'של החותם';
- $('#fpPrev').disabled=i<=0;const last=i===all.length-1;$('#fpNext').textContent=last?(MODE==='signer'?'סיום ושליחה':'סיום'):'הבא ←';
+ $('#fpPrev').disabled=i<=0;$('#fpPrev').hidden=MODE==='signer';const last=i===all.length-1;$('#fpNext').textContent=last?(MODE==='signer'?'סיום ושליחה':'סיום'):'הבא ←';
  renderEdit(f);renderZoom(f)}
 let zTask=null,Z=null,zT,ZF=1;const ZMAX=8;
 function setZF(z){z=clamp(z,1,ZMAX);if(Math.abs(z-ZF)<.01)return;ZF=z;const f=byId(FM);clearTimeout(setZF.t);setZF.t=setTimeout(()=>f&&renderZoom(f),60)}
@@ -1004,6 +1006,7 @@ function renderEdit(f){const E=$('#fpEdit'),own_=MODE==='owner',nm=f.type==='sig
  if(own_&&f.src==='manual'&&!f.other&&f.type!=='edit')h+=`<div class="qtype">${QT.map(([k,l])=>`<button class="chip${f.type===k?' on':''}" data-qt="${k}">${l}</button>`).join('')}</div>`;
  if(f.other&&own_)h+=`<p class="muted" style="margin:4px 0">את השדה הזה ימלא החותם כששולחים לחתימה.</p>`;
  else if(f.type==='check')h+=`<button class="btn2 wide" id="fpChk">${f.value?'✓ מסומן · לחצו לביטול':'לחצו לסימון ✓'}</button>`;
+ else if((f.type==='sig'||f.type==='ini')&&MODE==='signer')h+=`<p class="muted" style="margin:4px 0">${f.value&&S[f.type]?'נחתם. כדי להחליף, הקישו על השדה במסמך.':'הקישו על השדה במסמך כדי לחתום.'}</p>`;
  else if(f.type==='sig'||f.type==='ini')h+=S[f.type]?(f.value?`<div class="row"><button class="btn2" id="fpUnsign">הסרת ה${nm}</button><button class="btn2" id="fpRedraw">${nm} חדשה</button></div>`:`<div class="row"><button class="btn1" id="fpSign">הוספת ה${nm} כאן</button><button class="btn2" id="fpRedraw">${nm} אחרת</button></div>`):`<button class="btn1 wide" id="fpRedraw">ציור ${nm}</button>`;
  else{const im={id:'numeric',phone:'tel',biz:'numeric',dday:'numeric',dyear:'numeric'}[f.type]||'text';h+=`<div class="inrow"><input id="fpI" dir="auto" inputmode="${im}"${f.type==='email'?' type="email"':''} enterkeyhint="next" autocomplete="off" aria-label="${esc(lbl(f))}" placeholder="${esc(f.type==='date'?'dd/mm/yyyy':f.type==='dday'?'יום (1–31)':f.type==='dmonth'?'חודש':f.type==='dyear'?'שנה':'הקלידו כאן')}"><button class="clr" id="fpClr">ניקוי</button></div>`;
   const sug=[];const dn=new Date();if(f.type==='date'&&f.value!==today())sug.push(['היום',today()]);
