@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0E1020">
 <title>Signit</title>
+<meta property="og:site_name" content="Signit">
+<meta property="og:title" content="מסמך לחתימה">
+<meta property="og:description" content="פותחים, קוראים וחותמים ישר מהטלפון">
+<meta property="og:image" content="https://ofirkarl.github.io/Signit/icon-512.png">
+<meta property="og:type" content="website">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -443,7 +448,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 04:00';
+const BUILD='2026-12-10 04:30';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -471,6 +476,9 @@ const DEF_PRIO=['שכר: תעריף יומי או שעתי, מה כולל יום
 const DEF_ABOUT='אני פוקוס פולר בתעשיית הקולנוע והטלוויזיה בישראל, חבר באיגוד אקט.';
 
 const Q=new URLSearchParams(location.search);
+/* קישור קצר לחתימה: ?p=<מזהה 8><קוד>. השרת הוא שרת המסמכים הקבוע (DEF_DEP). קישורים ארוכים עם s,d,t ממשיכים לעבוד. */
+const DEF_DEP='AKfycbwBO2kp24K1sOg98LaOHV9lekwpoXeFnV4a8VW2C242ribgbuZwtgwy0kaxBW8qu-qz';
+{const p=Q.get('p')||'';if(/^[0-9a-f]{8}[0-9a-f]{12,40}$/i.test(p)&&!Q.get('d')){Q.set('d',p.slice(0,8));Q.set('t',p.slice(8));Q.set('s',DEF_DEP)}}
 const MODE=Q.get('d')&&Q.get('t')&&Q.get('s')?'signer':'owner';
 /* car agreement signer: ?c=<car deployment id>&id=<agreement id>&t=<token>. Shows only the car signing screen. */
 const CARSIGN=!!(MODE==='owner'&&/^[\w-]+$/.test(Q.get('c')||'')&&Q.get('id')&&Q.get('t'));
@@ -1146,14 +1154,17 @@ $('#fnShare').onclick=()=>busy($('#fnShare'),async()=>{const r=await shareFile(a
 $('#fnDrive').onclick=()=>busy($('#fnDrive'),async()=>{await own('saveSigned',{name:S.name,pdf:toB64(await mineBuilt()),summary:S.summary});actionDone('drive','נשמר ב־Drive ✓')});
 $('#fnSend').onclick=()=>{$('#fnMenu').hidden=true;$('#sdForm').hidden=false;if(S.editSend){$('#sdTo').value=S.editSend.to||'';$('#sdNote').value=S.editSend.note||''}$('#sdGo').textContent=S.editSend?'עדכון ויצירת קישור חדש':'יצירת קישור לחתימה'};
 $('#sdBack').onclick=()=>{$('#fnMenu').hidden=false;$('#sdForm').hidden=true};
-const signLink=(id,t)=>`${location.origin}${location.pathname}?s=${encodeURIComponent(depId())}&d=${encodeURIComponent(id)}&t=${encodeURIComponent(t)}`;
+const signLink=(id,t)=>depId()===DEF_DEP&&/^[0-9a-f]{8}$/i.test(id)&&/^[0-9a-f]{12,40}$/i.test(t)?`${location.origin}${location.pathname}?p=${id}${t}`:`${location.origin}${location.pathname}?s=${encodeURIComponent(depId())}&d=${encodeURIComponent(id)}&t=${encodeURIComponent(t)}`;
+/* שם מסמך נקי להודעה: בלי סיומת, מקפים, קווים תחתונים ותאריך-שעה של קובץ בסוף */
+const niceName=n=>String(n||'מסמך').replace(/\.pdf$/i,'').replace(/[_\-]+/g,' ').replace(/(\s\d{6}){1,2}\s*$/,'').replace(/\s+/g,' ').trim()||'מסמך';
+const sendText=name=>{const me=(S.profile&&S.profile.name||'').trim();return`שלום, המסמך "${niceName(name)}" נשלח אליך לחתימה${me?' מאת '+me:''}.\nפותחים את הקישור, קוראים וחותמים:`};
 $('#sdGo').onclick=()=>busy($('#sdGo'),async()=>{const b=await mineBuilt();const fields=S.fields.filter(f=>f.other).map(f=>({page:f.page,x:f.x,y:f.y,w:f.w,h:f.h,type:f.type,label:f.label}));
  // גם הקובץ המקורי וכל השדות נשלחים, כדי שאפשר יהיה לערוך את המסמך אחרי השליחה (שלב 16ג)
  const edit=JSON.parse(JSON.stringify(S.fields));
  const note=$('#sdNote').value.trim(),to=$('#sdTo').value.trim(),upd=S.editSend;
  const r=upd?await own('updateSend',upd.id,{pdf:toB64(b),fields,note,to,edit}):await own('createSend',{name:S.name,pdf:toB64(b),fields,note,to,orig:toB64(S.bytes),edit});
  if(upd){S.editSend=null;$('#editV').hidden=true;$('#sdEdit').textContent='המסמך עודכן. זה הקישור החדש, והקישור הקודם כבר לא עובד.'}else $('#sdEdit').textContent=r.orig===undefined?'השרת לא דיווח על עותק לעריכה (גרסת שרת ישנה)':r.orig&&r.edit?'נשמר עותק לעריכה ✓':`לא נשמר עותק לעריכה (קובץ מקור: ${r.orig?'כן':'לא'}, שדות: ${r.edit?'כן':'לא'}, גודל שנשלח: ${r.gotOrig||0})`;S.sendLink=signLink(r.id,r.token);$('#sdLink').textContent=S.sendLink;$('#sdForm').hidden=true;$('#sdDone').hidden=false;IDB.clear()});
-async function shareLink(link,name){if(navigator.share){try{await navigator.share({title:name,text:`${name} לחתימה`,url:link});return true}catch(e){if(e&&e.name==='AbortError')return false}}try{await navigator.clipboard.writeText(link);toast('הקישור הועתק');return true}catch(e){toast('העתיקו את הקישור ידנית');return false}}
+async function shareLink(link,name){if(navigator.share){try{await navigator.share({title:niceName(name),text:sendText(name),url:link});return true}catch(e){if(e&&e.name==='AbortError')return false}}try{await navigator.clipboard.writeText(sendText(name)+'\n'+link);toast('ההודעה והקישור הועתקו');return true}catch(e){toast('העתיקו את הקישור ידנית');return false}}
 $('#sdShare').onclick=async()=>{if(await shareLink(S.sendLink,S.name))actionDone('send','הקישור לחתימה נשלח ✓')};
 $('#sdCopy').onclick=async()=>{try{await navigator.clipboard.writeText(S.sendLink);actionDone('send','הקישור לחתימה הועתק ✓')}catch(e){toast('לא הצלחתי להעתיק')}};
 

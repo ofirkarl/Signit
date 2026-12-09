@@ -143,7 +143,7 @@ function loadRec_(id) {
 function newRec_(name, status) {
   const f = folders_();
   const rec = {
-    id: Utilities.getUuid().slice(0, 8), token: Utilities.getUuid().replace(/-/g, ''),
+    id: Utilities.getUuid().slice(0, 8), token: newToken_(),
     name: safe_(name), status: status, createdAt: new Date().toISOString()
   };
   rec.folderId = f.docs.createFolder(stamp_() + ' - ' + rec.name).getId();
@@ -216,7 +216,7 @@ function updateSend(k, id, d) {
     rec.to = String(d.to || '').slice(0, 80);
     if (JSON.stringify(d.edit || []).length < 400000) rec.editFields = d.edit || [];
     rec.oldTokens = (rec.oldTokens || []).concat([rec.token]).slice(-20);
-    rec.token = Utilities.getUuid().replace(/-/g, '');
+    rec.token = newToken_();
     rec.updatedAt = new Date().toISOString();
     writeRec_(x); indexPut_(rec);
     return { id: rec.id, token: rec.token };
@@ -280,6 +280,8 @@ function getPdf(k, id) {
 
 /* ---------- החותם (גישה לפי קישור) ---------- */
 const GONE_ = 'המסמך בוטל, או שהקישור לא תקין. בקשו מהשולח קישור חדש.';
+/* קוד חדש לקישור חתימה: 16 תווים (64 ביט), כדי שהקישור יהיה קצר. קודים ישנים וארוכים ממשיכים לעבוד. */
+function newToken_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 16); }
 const UPDATED_ = 'המסמך עודכן. בקשו מהשולח את הקישור החדש.';
 function checkToken_(rec, t) {
   if (t && t === rec.token) return;
