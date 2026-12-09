@@ -494,7 +494,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 10:30';
+const BUILD='2026-12-10 11:00';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -654,7 +654,7 @@ let dT;function saveDraft(){if(!S.bytes||MODE!=='owner')return;if(S.inboxId&&S.u
 const RENBTN='<button class="ren" type="button" aria-label="שינוי שם"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>';
 function askName(cur){const sug=String(cur||'').replace(/(_\d{6}){1,2}_?$/,'').replace(/_?\d{6}_\d{6}_?$/,'').trim()||cur;const n=prompt('שם המסמך',sug);return n==null?null:(n.replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,80)||null)}
 async function draftCard(box,d){if(!d||!d.bytes){box.innerHTML='';return}const dn=d.done||[],fin=dn.length>0,when=new Date(fin&&d.doneAt||d.at).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'});
- const pill=!fin?'<span class="st draft">טיוטה</span>':dn.includes('send')?'<span class="st pending">נשלח · ממתין לחתימה</span>':'<span class="st signed">הושלם</span>';
+ const pill=!fin&&d.editSend?'<span class="st draft">עריכה של מסמך שנשלח · עוד לא נשלחה</span>':!fin?'<span class="st draft">טיוטה</span>':dn.includes('send')?'<span class="st pending">נשלח · ממתין לחתימה</span>':'<span class="st signed">הושלם</span>';
  const sub=!fin?`נשמרה ${esc(when)}`:`${esc(doneText(dn))} · ${esc(when)}`+(dn.includes('send')?'<br>המסמך החתום יחזור אליך ל־Drive ויופיע ברשימה למטה':'');
  box.innerHTML=`<div class="item doc s-${!fin?'draft':dn.includes('send')?'pending':'signed'}${fin?' fin':''}"><div class="h"><span class="fi">${ICDOC}</span><div class="tt"><b></b><div class="ln">${pill}<span class="muted">${sub}</span></div></div></div><div class="grp">${fin?'<button class="pri" data-a="open">פתיחה</button><button data-a="del">הסרה מהרשימה</button>':'<button class="pri" data-a="open">המשך עריכה</button><button class="dng" data-a="del">מחיקה</button>'}</div></div>`;
  box.querySelector('b').textContent=d.name;box.querySelector('b').insertAdjacentHTML('afterend',RENBTN);
