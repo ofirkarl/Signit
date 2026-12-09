@@ -436,7 +436,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-09 23:45';
+const BUILD='2026-12-10 00:15';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -998,7 +998,9 @@ $('#fpEdit').addEventListener('click',e=>{const f=byId(FM);if(!f)return;const t=
   case'fpDel':{snap();const id=f.id;stepField(1);if(FM===id)closeField();S.fields=S.fields.filter(x=>x.id!==id);renderFields();if(FM)showField(byId(FM));saveDraft();toast('השדה בוטל',true);break}}});
 
 let hold=null;
-$('#fpEdit').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-nd],[data-nz]');if(!b)return;e.preventDefault();const f=byId(FM);if(!f)return;snap();
+$('#fpEdit').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-nd],[data-nz]');if(!b)return;e.preventDefault();const f=byId(FM);if(!f)return;
+ /* הזזה וגודל: המקלדת נסגרת ולא חוזרת בכל לחיצה (באנדרואיד שדה שנשאר בפוקוס מקפיץ אותה שוב) */
+ const ae=document.activeElement;if(ae&&ae.id==='fpI')ae.blur();snap();
  const step=()=>{if(b.dataset.nd){const[x,y]=b.dataset.nd.split(',').map(Number);nudge(f,x,y,0)}else nudge(f,0,0,+b.dataset.nz)};step();
  {clearInterval(hold);const t0=setTimeout(()=>{hold=setInterval(step,60)},380);const stop=()=>{clearTimeout(t0);clearInterval(hold);removeEventListener('pointerup',stop);removeEventListener('pointercancel',stop)};addEventListener('pointerup',stop);addEventListener('pointercancel',stop)}});
 /* resize handle in the zoomed view */
