@@ -40,7 +40,7 @@ function doPost(e) {
 
 const API = {
   ping: ping, getSettings: getSettings, saveSettings: saveSettings, setApiKey: setApiKey,
-  createSend: createSend, getEditDoc: getEditDoc, updateSend: updateSend, getDoc: getDoc, submitSigned: submitSigned,
+  createSend: createSend, getEditDoc: getEditDoc, updateSend: updateSend, resetSigned: resetSigned, dupSend: dupSend, getDoc: getDoc, submitSigned: submitSigned,
   saveSigned: saveSigned, listDocs: listDocs, getPdf: getPdf, ask: ask, cancelDocs: cancelDocs
 };
 
@@ -225,6 +225,34 @@ function updateSend(k, id, d) {
 }
 
 /** מסמך שחתמתי עליו בעצמי, לשמירה ב-Drive */
+/* איפוס חתימה: מסמך שנחתם חוזר ל"ממתין לחתימה" עם אותו קישור. העותק החתום עובר לפח של Drive (אפשר לשחזר 30 יום). */
+function resetSigned(k, id) {
+  checkKey_(k);
+  return withLock_(() => {
+    const x = loadRec_(id), rec = x.rec;
+    if (rec.status !== 'signed') throw new Error('המסמך לא מסומן כנחתם');
+    try { DriveApp.getFileById(rec.srcId).getId(); } catch (err) { throw new Error('הקובץ לחתימה לא נמצא ב-Drive, ולכן אי אפשר לאפס. אפשר לשכפל או לערוך מחדש.'); }
+    if (rec.signedId) { try { DriveApp.getFileById(rec.signedId).setTrashed(true); } catch (err) {} }
+    delete rec.signedId; delete rec.signedAt; delete rec.signerName;
+    rec.status = 'pending'; rec.updatedAt = new Date().toISOString();
+    writeRec_(x); indexPut_(rec);
+    return { id: rec.id, token: rec.token };
+  });
+}
+/* שכפול: מסמך חדש שממתין לחתימה, עם אותו קובץ לחתימה, אותם שדות וקישור חדש. המקור לא משתנה. */
+function dupSend(k, id) {
+  checkKey_(k);
+  const src = loadRec_(id).rec;
+  if (!src.srcId) throw new Error('למסמך הזה אין קובץ לחתימה. אפשר לערוך אותו מחדש ולשלוח.');
+  const x = newRec_(src.name, 'pending'), folder = DriveApp.getFolderById(x.rec.folderId);
+  x.rec.srcId = DriveApp.getFileById(src.srcId).makeCopy('לחתימה - ' + x.rec.name, folder).getId();
+  if (src.origId) { try { x.rec.origId = DriveApp.getFileById(src.origId).makeCopy('מקור - ' + x.rec.name, folder).getId(); } catch (err) {} }
+  x.rec.fields = src.fields || []; x.rec.note = src.note || ''; x.rec.to = src.to || '';
+  if (x.rec.origId && src.editFields) x.rec.editFields = src.editFields;
+  withLock_(() => { createRec_(x); indexPut_(x.rec); });
+  return { id: x.rec.id, token: x.rec.token, name: x.rec.name };
+}
+
 function saveSigned(k, d) {
   checkKey_(k);
   const x = newRec_(d.name, 'self');
