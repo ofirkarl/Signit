@@ -443,7 +443,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 03:30';
+const BUILD='2026-12-10 04:00';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -1115,7 +1115,8 @@ async function buildPdf(which){try{await document.fonts.load('500 20px Heebo','�
  try{const form=doc.getForm();for(const fl of form.getFields()){try{form.removeField(fl)}catch(e){}}}catch(e){}
  const pages=doc.getPages(),cache={};
  for(const f of S.fields){if(which&&!which(f))continue;const p=S.pages[f.page-1],pg=pages[f.page-1];if(!p||!pg)continue;
-  if(f.type==='edit'){const pad=(f.fsz||10)*.3;for(const q of[f.cover,{x:f.x,y:f.y,w:f.w,h:f.h}])if(q){const[a1,b1]=toPdf(p.vp,q.x,q.y),[a2,b2]=toPdf(p.vp,q.x+q.w,q.y+q.h+pad);pg.drawRectangle({x:Math.min(a1,a2),y:Math.min(b1,b2),width:Math.abs(a2-a1),height:Math.abs(b2-b1),color:PDFLib.rgb(1,1,1)})}}
+  if(f.type==='edit'){const pad=(f.fsz||10)*.3;/* הלבן מכסה בדיוק את השדה כפי שהוא על המסך (ולא את השורה המקורית), כדי שהקובץ ייראה כמו העריכה */
+   for(const q of[{x:f.x,y:f.y,w:f.w,h:f.h}]){const[a1,b1]=toPdf(p.vp,q.x,q.y),[a2,b2]=toPdf(p.vp,q.x+q.w,q.y+q.h+pad);pg.drawRectangle({x:Math.min(a1,a2),y:Math.min(b1,b2),width:Math.abs(a2-a1),height:Math.abs(b2-b1),color:PDFLib.rgb(1,1,1)})}}
   if(!hasVal(f))continue;
   const[ax,ay]=toPdf(p.vp,f.x,f.y),[bx,by]=toPdf(p.vp,f.x+f.w,f.y+f.h);const R={x:Math.min(ax,bx),y:Math.min(ay,by),w:Math.abs(bx-ax),h:Math.abs(by-ay)};
   if(f.type==='sig'||f.type==='ini'){const url=S[f.type];const img=cache[url]||(cache[url]=await doc.embedPng(url));const s=Math.min(R.w/img.width,R.h/img.height),dw=img.width*s,dh=img.height*s;pg.drawImage(img,{x:R.x+(R.w-dw)/2,y:R.y+(R.h-dh)/2,width:dw,height:dh})}
