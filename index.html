@@ -339,6 +339,12 @@ body.carsign #v-car>.bar{display:none}
    <div class="fld"><label for="srvKey">מפתח הבעלים (OWNER_KEY)</label><input id="srvKey" class="ltr secret" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
    <button class="btn2 wide" id="connB">חיבור</button>
   </div>
+  <div class="sec">הודעה ללקוח</div>
+  <div class="card">
+   <div class="fld"><label for="sendMsg">הטקסט שנשלח עם הקישור לחתימה</label><textarea id="sendMsg" style="min-height:90px"></textarea></div>
+   <p class="muted" style="margin:0 0 8px">{מסמך} יוחלף בשם המסמך, ו־{שם} בשם שלך מהפרטים למעלה. הקישור מתווסף בסוף.</p>
+   <button class="btn2 wide" id="sendMsgReset">החזרה לנוסח הרגיל</button>
+  </div>
   <div class="sec">הסוכן</div>
   <div class="card">
    <div id="apiBox" hidden><p class="muted" id="apiS" style="margin-top:0"></p>
@@ -448,7 +454,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 04:30';
+const BUILD='2026-12-10 05:00';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -538,16 +544,18 @@ function connUI(ok,email){const s=$('#connS');s.textContent=ok?'מחובר'+(ema
 $('#connB').onclick=async()=>{const url=$('#srvUrl').value.trim(),k=$('#srvKey').value.trim()||(S.srv&&S.srv.k)||'';if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url)){toast('הכתובת צריכה להסתיים ב־/exec');return}if(!k){toast('חסר מפתח בעלים');return}
  const prev=S.srv;S.srv={url,k};try{const r=await own('ping');S.hasApi=r.hasApiKey;LS.set('sd.server',S.srv);connUI(true,r.email);toast('השרת מחובר');pullSettings()}catch(e){S.srv=prev;connUI(false);toast(errMsg(e))}};
 $('#apiB').onclick=async()=>{const v=$('#apiKey').value.trim();if(!v){toast('הדביקו מפתח');return}try{S.hasApi=await own('setApiKey',v);$('#apiKey').value='';connUI(true);toast('המפתח נשמר בשרת')}catch(e){toast(errMsg(e))}};
-let pT;function pushSettings(){if(!S.srv||MODE!=='owner')return;clearTimeout(pT);pT=setTimeout(()=>own('saveSettings',{profile:S.profile,sig:S.sig,ini:S.ini,prio:prioEl.value,about:aboutEl.value}).catch(()=>{}),1200)}
+let pT;function pushSettings(){if(!S.srv||MODE!=='owner')return;clearTimeout(pT);pT=setTimeout(()=>own('saveSettings',{profile:S.profile,sig:S.sig,ini:S.ini,prio:prioEl.value,about:aboutEl.value,sendMsg:sendMsgEl.value}).catch(()=>{}),1200)}
 async function pullSettings(){try{const s=await own('getSettings');if(s.profile&&Object.keys(s.profile).length){S.profile={...S.profile,...s.profile};LS.set('pf.profile',S.profile);PROFILE.forEach(([k])=>$('#pf-'+k).value=S.profile[k]||'')}
- ['sig','ini'].forEach(k=>{if(s[k]&&!S[k]){S[k]=s[k];LS.set('pf.'+k,s[k])}});if(s.prio){prioEl.value=s.prio;LS.set('pf.prio',s.prio)}if(s.about){aboutEl.value=s.about;LS.set('pf.about',s.about)}renderSig();
+ ['sig','ini'].forEach(k=>{if(s[k]&&!S[k]){S[k]=s[k];LS.set('pf.'+k,s[k])}});if(s.prio){prioEl.value=s.prio;LS.set('pf.prio',s.prio)}if(s.about){aboutEl.value=s.about;LS.set('pf.about',s.about)}if(s.sendMsg){sendMsgEl.value=s.sendMsg;LS.set('pf.sendmsg',s.sendMsg)}renderSig();
  if(!s.sig&&(S.sig||S.ini||Object.keys(S.profile).length))pushSettings()}catch(e){}}
 
 /* ================= settings ================= */
 $('#profile').innerHTML=PROFILE.map(([k,l])=>`<div class="fld"><label for="pf-${k}">${l}</label><input id="pf-${k}" dir="auto" autocomplete="off"></div>`).join('');
 PROFILE.forEach(([k])=>{const i=$('#pf-'+k);i.value=S.profile[k]||'';i.oninput=()=>{S.profile[k]=i.value.trim();LS.set('pf.profile',S.profile);pushSettings()}});
 const prioEl=$('#prio'),aboutEl=$('#aboutMe');prioEl.value=LS.get('pf.prio',DEF_PRIO.join('\n'));aboutEl.value=LS.get('pf.about',DEF_ABOUT);
-prioEl.oninput=()=>{LS.set('pf.prio',prioEl.value);pushSettings()};aboutEl.oninput=()=>{LS.set('pf.about',aboutEl.value);pushSettings()};
+prioEl.oninput=()=>{LS.set('pf.prio',prioEl.value);pushSettings()};
+const DEF_SENDMSG='שלום, המסמך "{מסמך}" נשלח אליך לחתימה מאת {שם}.\nפותחים את הקישור, קוראים וחותמים:',sendMsgEl=$('#sendMsg');sendMsgEl.value=LS.get('pf.sendmsg',DEF_SENDMSG);
+sendMsgEl.oninput=()=>{LS.set('pf.sendmsg',sendMsgEl.value);pushSettings()};$('#sendMsgReset').onclick=()=>{sendMsgEl.value=DEF_SENDMSG;sendMsgEl.oninput();toast('הנוסח הרגיל הוחזר')};aboutEl.oninput=()=>{LS.set('pf.about',aboutEl.value);pushSettings()};
 /* המפתח לא מוחזר לשדה (וגם השדות אינם type=password), כדי שכרום לא יחשוב שזה טופס כניסה ויציע לשמור סיסמה בכל מעבר מסך */
 $('#srvUrl').value=S.srv?.url||'';$('#srvKey').value='';$('#srvKey').placeholder=S.srv?.k?'המפתח שמור במכשיר. להחלפה, הדביקו מפתח חדש':'';
 function loadSettings(){renderSig();$('#carS').textContent=carLink()?'הקישור הפרטי שמור במכשיר הזה.':'עוד לא נשמר קישור פרטי.'}
@@ -1157,7 +1165,8 @@ $('#sdBack').onclick=()=>{$('#fnMenu').hidden=false;$('#sdForm').hidden=true};
 const signLink=(id,t)=>depId()===DEF_DEP&&/^[0-9a-f]{8}$/i.test(id)&&/^[0-9a-f]{12,40}$/i.test(t)?`${location.origin}${location.pathname}?p=${id}${t}`:`${location.origin}${location.pathname}?s=${encodeURIComponent(depId())}&d=${encodeURIComponent(id)}&t=${encodeURIComponent(t)}`;
 /* שם מסמך נקי להודעה: בלי סיומת, מקפים, קווים תחתונים ותאריך-שעה של קובץ בסוף */
 const niceName=n=>String(n||'מסמך').replace(/\.pdf$/i,'').replace(/[_\-]+/g,' ').replace(/(\s\d{6}){1,2}\s*$/,'').replace(/\s+/g,' ').trim()||'מסמך';
-const sendText=name=>{const me=(S.profile&&S.profile.name||'').trim();return`שלום, המסמך "${niceName(name)}" נשלח אליך לחתימה${me?' מאת '+me:''}.\nפותחים את הקישור, קוראים וחותמים:`};
+/* נוסח ההודעה נערך בהגדרות (pf.sendmsg, נשמר גם בשרת). כשאין שם בפרטים, "מאת {שם}" יורד */
+const sendText=name=>{const me=(S.profile&&S.profile.name||'').trim();let t=sendMsgEl.value.trim()||DEF_SENDMSG;if(!me)t=t.replace(/\s*מאת\s*\{שם\}/g,'');return t.replace(/\{מסמך\}/g,niceName(name)).replace(/\{שם\}/g,me)};
 $('#sdGo').onclick=()=>busy($('#sdGo'),async()=>{const b=await mineBuilt();const fields=S.fields.filter(f=>f.other).map(f=>({page:f.page,x:f.x,y:f.y,w:f.w,h:f.h,type:f.type,label:f.label}));
  // גם הקובץ המקורי וכל השדות נשלחים, כדי שאפשר יהיה לערוך את המסמך אחרי השליחה (שלב 16ג)
  const edit=JSON.parse(JSON.stringify(S.fields));
