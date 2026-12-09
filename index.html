@@ -342,7 +342,9 @@ body.carsign #v-car>.bar{display:none}
   <div class="sec">הודעה ללקוח</div>
   <div class="card">
    <div class="fld"><label for="sendMsg">הטקסט שנשלח עם הקישור לחתימה</label><textarea id="sendMsg" style="min-height:90px"></textarea></div>
-   <p class="muted" style="margin:0 0 8px">{מסמך} יוחלף בשם המסמך, ו־{שם} בשם שלך מהפרטים למעלה. הקישור מתווסף בסוף.</p>
+   <p class="muted" style="margin:0 0 6px">כתבו {מסמך} ו־{שם} בדיוק כך, עם הסוגריים. במקומם ייכנסו שם המסמך והשם שלך מהפרטים למעלה.</p>
+   <div class="muted" style="font-size:13px;margin-bottom:4px">כך הלקוח יראה את ההודעה:</div>
+   <div id="sendMsgPrev" dir="rtl" style="white-space:pre-wrap;background:#0B3D2E;color:#E9EDEF;border-radius:12px 12px 2px 12px;padding:10px 12px;margin:0 0 10px;font-size:15px;line-height:1.45;overflow-wrap:anywhere"></div>
    <button class="btn2 wide" id="sendMsgReset">החזרה לנוסח הרגיל</button>
   </div>
   <div class="sec">הסוכן</div>
@@ -454,7 +456,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 05:00';
+const BUILD='2026-12-10 05:30';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -546,7 +548,7 @@ $('#connB').onclick=async()=>{const url=$('#srvUrl').value.trim(),k=$('#srvKey')
 $('#apiB').onclick=async()=>{const v=$('#apiKey').value.trim();if(!v){toast('הדביקו מפתח');return}try{S.hasApi=await own('setApiKey',v);$('#apiKey').value='';connUI(true);toast('המפתח נשמר בשרת')}catch(e){toast(errMsg(e))}};
 let pT;function pushSettings(){if(!S.srv||MODE!=='owner')return;clearTimeout(pT);pT=setTimeout(()=>own('saveSettings',{profile:S.profile,sig:S.sig,ini:S.ini,prio:prioEl.value,about:aboutEl.value,sendMsg:sendMsgEl.value}).catch(()=>{}),1200)}
 async function pullSettings(){try{const s=await own('getSettings');if(s.profile&&Object.keys(s.profile).length){S.profile={...S.profile,...s.profile};LS.set('pf.profile',S.profile);PROFILE.forEach(([k])=>$('#pf-'+k).value=S.profile[k]||'')}
- ['sig','ini'].forEach(k=>{if(s[k]&&!S[k]){S[k]=s[k];LS.set('pf.'+k,s[k])}});if(s.prio){prioEl.value=s.prio;LS.set('pf.prio',s.prio)}if(s.about){aboutEl.value=s.about;LS.set('pf.about',s.about)}if(s.sendMsg){sendMsgEl.value=s.sendMsg;LS.set('pf.sendmsg',s.sendMsg)}renderSig();
+ ['sig','ini'].forEach(k=>{if(s[k]&&!S[k]){S[k]=s[k];LS.set('pf.'+k,s[k])}});if(s.prio){prioEl.value=s.prio;LS.set('pf.prio',s.prio)}if(s.about){aboutEl.value=s.about;LS.set('pf.about',s.about)}if(s.sendMsg){sendMsgEl.value=s.sendMsg;LS.set('pf.sendmsg',s.sendMsg);msgPrev()}renderSig();
  if(!s.sig&&(S.sig||S.ini||Object.keys(S.profile).length))pushSettings()}catch(e){}}
 
 /* ================= settings ================= */
@@ -555,7 +557,10 @@ PROFILE.forEach(([k])=>{const i=$('#pf-'+k);i.value=S.profile[k]||'';i.oninput=(
 const prioEl=$('#prio'),aboutEl=$('#aboutMe');prioEl.value=LS.get('pf.prio',DEF_PRIO.join('\n'));aboutEl.value=LS.get('pf.about',DEF_ABOUT);
 prioEl.oninput=()=>{LS.set('pf.prio',prioEl.value);pushSettings()};
 const DEF_SENDMSG='שלום, המסמך "{מסמך}" נשלח אליך לחתימה מאת {שם}.\nפותחים את הקישור, קוראים וחותמים:',sendMsgEl=$('#sendMsg');sendMsgEl.value=LS.get('pf.sendmsg',DEF_SENDMSG);
-sendMsgEl.oninput=()=>{LS.set('pf.sendmsg',sendMsgEl.value);pushSettings()};$('#sendMsgReset').onclick=()=>{sendMsgEl.value=DEF_SENDMSG;sendMsgEl.oninput();toast('הנוסח הרגיל הוחזר')};aboutEl.oninput=()=>{LS.set('pf.about',aboutEl.value);pushSettings()};
+/* הדמיה של ההודעה מתחת לתיבה, עם שם המסמך הפתוח (או שם לדוגמה) וקישור לדוגמה */
+function msgPrev(){$('#sendMsgPrev').textContent=sendText(S.name||'הסכם לדוגמה')+'\n'+location.origin+location.pathname+'?p=1a2b3c4d5e6f7a8b9c0d1e2f'}
+$('#profile').addEventListener('input',()=>msgPrev());
+sendMsgEl.oninput=()=>{LS.set('pf.sendmsg',sendMsgEl.value);pushSettings();msgPrev()};$('#sendMsgReset').onclick=()=>{sendMsgEl.value=DEF_SENDMSG;sendMsgEl.oninput();toast('הנוסח הרגיל הוחזר')};aboutEl.oninput=()=>{LS.set('pf.about',aboutEl.value);pushSettings()};
 /* המפתח לא מוחזר לשדה (וגם השדות אינם type=password), כדי שכרום לא יחשוב שזה טופס כניסה ויציע לשמור סיסמה בכל מעבר מסך */
 $('#srvUrl').value=S.srv?.url||'';$('#srvKey').value='';$('#srvKey').placeholder=S.srv?.k?'המפתח שמור במכשיר. להחלפה, הדביקו מפתח חדש':'';
 function loadSettings(){renderSig();$('#carS').textContent=carLink()?'הקישור הפרטי שמור במכשיר הזה.':'עוד לא נשמר קישור פרטי.'}
@@ -1232,7 +1237,7 @@ else{
  if(['car','docs','settings'].includes(start))go(start);
  // תמונות רכב שעוד לא עלו (שלב 13): ממשיכים להעלות ברקע גם בלי לפתוח את מסך הרכב
  try{const u=carLink();if(u&&start!=='car'&&localStorage.getItem('signit_car_q')){const m=u.match(/^(.*\/exec)\?k=(.+)$/);if(m)loadCarJs().then(()=>window.SignitCar.resume({url:m[1],k:m[2]})).catch(()=>{})}}catch(e){}
- connUI(!!S.srv);if(S.srv)own('ping').then(r=>{S.hasApi=r.hasApiKey;connUI(true,r.email);pullSettings()}).catch(()=>connUI(false));
+ connUI(!!S.srv);msgPrev();if(S.srv)own('ping').then(r=>{S.hasApi=r.hasApiKey;connUI(true,r.email);pullSettings()}).catch(()=>connUI(false));
  if(Q.get('shared')&&'caches' in window){caches.open('sd-shared').then(async c=>{const r=await c.match('./shared-file');if(!r){toast('לא הגיע קובץ מהשיתוף');return}const name=decodeURIComponent(r.headers.get('X-Name')||'מסמך.pdf');const buf=new Uint8Array(await r.arrayBuffer());await c.delete('./shared-file');openBytes(buf,name.replace(/\.pdf$/i,''))}).catch(()=>{})}
  if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(p.files&&p.files.length){const f=await p.files[0].getFile();openFile(f)}});
 }
