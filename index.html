@@ -83,6 +83,19 @@ button,label[for]{cursor:pointer}
 .item>.muted{display:block;margin-top:2px;font-size:13px}
 /* 17B: documents page. 8-point spacing; one filled button per screen, quiet button groups inside the cards */
 .opencard .btn1{min-height:52px;font-size:17px}.opencard .btn1 svg{width:22px;height:22px;flex:none}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:132px;border-radius:18px;padding:16px 10px;text-align:center;cursor:pointer;font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);transition:transform .12s}
+.tile:active{transform:scale(.97)}.tile b{font-size:17px}.tile small{font-size:13px;color:var(--mut)}
+.tile .tic{position:relative;width:54px;height:54px;border-radius:16px;display:grid;place-items:center;margin-bottom:6px}.tile .tic svg{width:28px;height:28px}
+.tile.up{background:var(--acc);color:var(--accInk);border-color:transparent}.tile.up small{color:var(--accInk);opacity:.75}.tile.up .tic{background:#ffffff26}
+.tile.fold .tic{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}.tile.fold[aria-expanded=true]{border-color:var(--warn)}
+.tile .tic em{position:absolute;top:-6px;inset-inline-end:-8px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--warn);color:#1A1300;font:700 12px/22px Rubik,sans-serif;font-style:normal}
+.inbox{padding:6px 14px;margin-bottom:12px;border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
+.inbox .ir{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.inbox .ir:last-child{border-bottom:0}
+.inbox .ir .nm{flex:1;min-width:0}.inbox .ir .nm b{display:block;font-size:15px;overflow-wrap:anywhere}.inbox .ir .nm small{color:var(--mut);font-size:12px}
+.inbox .ir .fi2{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--b2);color:var(--mut);flex:none}.inbox .ir .fi2 svg{width:18px;height:18px}
+.inbox .ir button{border:0;background:var(--b2);color:var(--ink);border-radius:10px;min-height:38px;padding:0 12px;font:600 14px Rubik,sans-serif}.inbox .ir button.o{background:var(--acc);color:var(--accInk)}.inbox .ir button.x{background:none;color:var(--bad);padding:0 8px}
+.inbox .empty{color:var(--mut);font-size:14px;padding:12px 0;text-align:center}
 .opencard .tip{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:13px;line-height:1.5}.opencard .tip svg{width:16px;height:16px;flex:none;margin-top:2px}
 .sechead{display:flex;align-items:center;gap:8px;margin:32px 4px 8px;min-height:40px}.sechead .sec{margin:0;flex:1}
 #docsSel{margin:0;gap:4px}
@@ -326,8 +339,13 @@ body.carsign #v-car>.bar{display:none}
 <section class="view" id="v-docs" hidden>
  <header class="bar"><button class="ib" data-back aria-label="חזרה למסך הבית" title="חזרה">→</button><h1>מסמכים</h1><button class="ib" data-go="settings" aria-label="הגדרות" title="הגדרות"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></header>
  <div class="wrap">
-  <div class="card opencard">
-   <label class="btn1 wide" for="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg>פתיחת PDF מהמכשיר</label>
+  <!-- העלאה וטיוטות: שני אריחים. העלאה = הפעולה העיקרית (צבע מוביל). טיוטות = תיקייה עם קבצים שעלו ועוד לא נערכו -->
+  <div class="tiles">
+   <label class="tile up" for="file"><span class="tic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span><b>העלאת קובץ</b><small>PDF מהמכשיר</small></label>
+   <button class="tile fold" id="inboxB" type="button" aria-expanded="false"><span class="tic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><em id="inboxN" hidden></em></span><b>טיוטות</b><small id="inboxS">קבצים שעוד לא נערכו</small></button>
+  </div>
+  <div class="card inbox" id="inboxL" hidden></div>
+  <div class="opencard">
    <p class="muted tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>אפשר גם לשתף לכאן PDF ישירות מוואטסאפ או מהמייל: שיתוף ← Signit.</span></p>
   </div>
   <div id="docsDraft"></div>
@@ -476,7 +494,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 09:00';
+const BUILD='2026-12-10 10:00';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -564,7 +582,7 @@ const errMsg=e=>{const m=String(e&&e.message||e);return m==='NO_SERVER'?'צרי�
 const depId=()=>{const m=(S.srv&&S.srv.url||'').match(/\/macros\/s\/([^/]+)\/exec/);return m?m[1]:''};
 function connUI(ok,email){const s=$('#connS');s.textContent=ok?'מחובר'+(email?` (${email})`:''):'לא מחובר';s.className='conn '+(ok?'on':'off');$('#apiBox').hidden=!ok;$('#apiS').textContent=S.hasApi?'יש מפתח שמור בשרת. אפשר להחליף אותו כאן.':'עוד לא נשמר מפתח. יוצרים אותו ב־console.anthropic.com ← API Keys.'}
 $('#connB').onclick=async()=>{const url=$('#srvUrl').value.trim(),k=$('#srvKey').value.trim()||(S.srv&&S.srv.k)||'';if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url)){toast('הכתובת צריכה להסתיים ב־/exec');return}if(!k){toast('חסר מפתח בעלים');return}
- const prev=S.srv;S.srv={url,k};try{const r=await own('ping');S.hasApi=r.hasApiKey;LS.set('sd.server',S.srv);connUI(true,r.email);toast('השרת מחובר');pullSettings()}catch(e){S.srv=prev;connUI(false);toast(errMsg(e))}};
+ const prev=S.srv;S.srv={url,k};try{const r=await own('ping');S.hasApi=r.hasApiKey;LS.set('sd.server',S.srv);if(!prev||prev.url!==url)LS.del('sd.docs');connUI(true,r.email);toast('השרת מחובר');pullSettings()}catch(e){S.srv=prev;connUI(false);toast(errMsg(e))}};
 $('#apiB').onclick=async()=>{const v=$('#apiKey').value.trim();if(!v){toast('הדביקו מפתח');return}try{S.hasApi=await own('setApiKey',v);$('#apiKey').value='';connUI(true);toast('המפתח נשמר בשרת')}catch(e){toast(errMsg(e))}};
 let pT;function pushSettings(){if(!S.srv||MODE!=='owner')return;clearTimeout(pT);pT=setTimeout(()=>own('saveSettings',{profile:S.profile,sig:S.sig,ini:S.ini,prio:prioEl.value,about:aboutEl.value,sendMsg:sendMsgEl.value}).catch(()=>{}),1200)}
 async function pullSettings(){try{const s=await own('getSettings');if(s.profile&&Object.keys(s.profile).length){S.profile={...S.profile,...s.profile};LS.set('pf.profile',S.profile);PROFILE.forEach(([k])=>$('#pf-'+k).value=S.profile[k]||'')}
@@ -614,8 +632,24 @@ $('#carReset').onclick=()=>{try{localStorage.removeItem(CARKEY)}catch(e){}loadSe
 const IDB={db:null,async open(){if(this.db)return this.db;return this.db=await new Promise((res,rej)=>{try{const r=indexedDB.open('signitdocs',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
  async put(v){try{const db=await this.open();await new Promise((res,rej)=>{const t=db.transaction('d','readwrite');t.objectStore('d').put(v,'draft');t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}},
  async get(){try{const db=await this.open();return await new Promise(res=>{const r=db.transaction('d').objectStore('d').get('draft');r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null)})}catch(e){return null}},
- async clear(){try{const db=await this.open();db.transaction('d','readwrite').objectStore('d').delete('draft')}catch(e){}}};
-let dT;function saveDraft(){if(!S.bytes||MODE!=='owner')return;clearTimeout(dT);dT=setTimeout(()=>IDB.put({bytes:S.bytes,name:S.name,fields:S.fields,summary:S.summary,done:[...S.doneActs],doneAt:S.doneAt||0,out:S.outBytes||null,editSend:S.editSend||null,at:Date.now()}),600)}
+ async clear(){try{const db=await this.open();db.transaction('d','readwrite').objectStore('d').delete('draft')}catch(e){}},
+ async kget(k){try{const db=await this.open();return await new Promise(res=>{const r=db.transaction('d').objectStore('d').get(k);r.onsuccess=()=>res(r.result??null);r.onerror=()=>res(null)})}catch(e){return null}},
+ async kset(k,v){try{const db=await this.open();await new Promise((res,rej)=>{const t=db.transaction('d','readwrite');v==null?t.objectStore('d').delete(k):t.objectStore('d').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}};
+/* תיקיית הטיוטות: כל קובץ שעולה נשמר כאן (רשימה ב-'fl', הקובץ ב-'f_<id>') עד שמתחילים לערוך אותו. עד 20 קבצים */
+const INBOX={async list(){return(await IDB.kget('fl'))||[]},
+ async add(bytes,name){let L=await this.list();const same=L.find(x=>x.name===name&&x.size===bytes.length);if(same){L=[{...same,at:Date.now()},...L.filter(x=>x!==same)];await IDB.kset('fl',L);return same.id}
+  const id=uid();L.unshift({id,name,at:Date.now(),size:bytes.length});const drop=L.splice(20);await IDB.kset('f_'+id,bytes);await IDB.kset('fl',L);for(const x of drop)await IDB.kset('f_'+x.id,null);return id},
+ async get(id){return IDB.kget('f_'+id)},
+ async del(id){await IDB.kset('fl',(await this.list()).filter(x=>x.id!==id));await IDB.kset('f_'+id,null)}};
+async function openNew(bytes,name){const id=await INBOX.add(bytes.slice(),name);await openBytes(bytes,name);S.inboxId=id}
+async function renderInbox(){const L=await INBOX.list(),n=$('#inboxN'),box=$('#inboxL');n.hidden=!L.length;n.textContent=L.length;$('#inboxS').textContent=L.length?(L.length===1?'קובץ אחד שעוד לא נערך':L.length+' קבצים שעוד לא נערכו'):'אין קבצים שמחכים';
+ const FI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>';
+ box.innerHTML=L.length?L.map(x=>`<div class="ir" data-id="${esc(x.id)}"><span class="fi2">${FI}</span><div class="nm"><b>${esc(x.name)}</b><small>הועלה ${esc(new Date(x.at).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}))}</small></div><button class="o" data-f="open">פתיחה</button><button class="x" data-f="del" aria-label="מחיקה">מחיקה</button></div>`).join(''):'<div class="empty">אין כאן קבצים. כל קובץ שתעלו יחכה כאן עד שתתחילו לערוך אותו.</div>'}
+$('#inboxB').onclick=()=>{const b=$('#inboxB'),o=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',o);$('#inboxL').hidden=!o;if(o)renderInbox()};
+$('#inboxL').addEventListener('click',async e=>{const b=e.target.closest('[data-f]');if(!b)return;const id=b.closest('.ir').dataset.id,x=(await INBOX.list()).find(y=>y.id===id);if(!x)return;
+ if(b.dataset.f==='del'){if(!confirm(`למחוק את "${x.name}" מהטיוטות?`))return;await INBOX.del(id);renderInbox();return}
+ const bytes=await INBOX.get(id);if(!bytes){toast('הקובץ לא נמצא');await INBOX.del(id);renderInbox();return}await openBytes(bytes,x.name);S.inboxId=id});
+let dT;function saveDraft(){if(!S.bytes||MODE!=='owner')return;if(S.inboxId&&S.undo.length){INBOX.del(S.inboxId);S.inboxId=null}/* התחילו לערוך: יוצא מתיקיית הטיוטות */clearTimeout(dT);dT=setTimeout(()=>IDB.put({bytes:S.bytes,name:S.name,fields:S.fields,summary:S.summary,done:[...S.doneActs],doneAt:S.doneAt||0,out:S.outBytes||null,editSend:S.editSend||null,inboxId:S.inboxId||null,at:Date.now()}),600)}
 /* שינוי שם: עיפרון ליד השם. askName מציע שם בלי תאריך-שעה שהטלפון מוסיף בשיתוף (_261209_223312) */
 const RENBTN='<button class="ren" type="button" aria-label="שינוי שם"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>';
 function askName(cur){const sug=String(cur||'').replace(/(_\d{6}){1,2}_?$/,'').replace(/_?\d{6}_\d{6}_?$/,'').trim()||cur;const n=prompt('שם המסמך',sug);return n==null?null:(n.replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,80)||null)}
@@ -655,7 +689,7 @@ function renderSel(){const n=ITEMS.filter(x=>x.srv).length,el=$('#docsSel'),on=!
 $('#docsSel').addEventListener('click',async e=>{const b=e.target.closest('[data-s]');if(!b)return;const a=b.dataset.s,ids=ITEMS.filter(x=>x.srv).map(x=>x.srv.id);
  if(a==='on')DSEL=new Set();else if(a==='off')DSEL=null;else if(a==='all')DSEL=DSEL.size===ids.length?new Set():new Set(ids);
  else if(a==='del'){cancelDocsUI([...DSEL]);return}
- else if(a==='refresh'){b.disabled=true;b.innerHTML='<span class="spin"></span>';try{DOCS=await own('listDocs',true);ITEMS=DOCS.map(srvItem)}catch(err){toast(errMsg(err))}}
+ else if(a==='refresh'){b.disabled=true;b.innerHTML='<span class="spin"></span>';try{DOCS=await own('listDocs',true);LS.set('sd.docs',DOCS);ITEMS=DOCS.map(srvItem)}catch(err){toast(errMsg(err))}}
  renderRows()});
 $('#docsL').addEventListener('change',e=>{const c=e.target.closest('[data-sel]');if(!c||!DSEL)return;c.checked?DSEL.add(c.dataset.sel):DSEL.delete(c.dataset.sel);renderSel()});
 /* ביטול מסמך אחד או כמה: נעלמים מהרשימה מיד, והשרת מסיים ברקע. אם השרת נכשל, הם חוזרים לרשימה. */
@@ -673,18 +707,23 @@ function localItem(d){const dn=d.done||[];return{local:true,draft:d,name:d.name,
 function srvItem(x){return{srv:x,name:x.name,status:x.status,label:STL[x.status]||'',
  meta:(x.to?esc(x.to)+' · ':'')+(x.status==='signed'?'נחתם '+esc(fmtD(x.signedAt))+(x.signer?' על ידי '+esc(x.signer):''):x.status==='self'?'נשמר ב־Drive '+esc(fmtD(x.createdAt)):'נשלח '+esc(fmtD(x.createdAt)))}}
 function renderRows(){$('#docsL').innerHTML=ITEMS.map(rowHtml).join('');renderSel()}
-async function loadDocs(){DSEL=null;const d=await IDB.get();DRAFT=d&&d.bytes?d:null;const fin=!!(DRAFT&&(DRAFT.done||[]).length);
- draftCard($('#docsDraft'),fin?null:DRAFT);const info=$('#docsInfo');
+async function loadDocs(){DSEL=null;renderInbox();const d=await IDB.get();DRAFT=d&&d.bytes?d:null;const fin=!!(DRAFT&&(DRAFT.done||[]).length);
+ /* קובץ שעוד לא נערך מופיע רק בתיקיית הטיוטות, לא ככרטיס "המשך עריכה" */
+ const inInbox=!!(DRAFT&&DRAFT.inboxId&&(await INBOX.list()).some(x=>x.id===DRAFT.inboxId));
+ draftCard($('#docsDraft'),fin||inInbox?null:DRAFT);const info=$('#docsInfo');
  ITEMS=fin?[localItem(DRAFT)]:[];renderRows();
  if(!S.srv){info.innerHTML=ITEMS.length?'':'כדי לראות כאן מסמכים ששלחת או שמרת, חברו את שרת המסמכים ב<a href="#" data-go="settings">הגדרות</a>.';return}
- if(!ITEMS.length)info.innerHTML='<span class="spin"></span>טוען…';
- try{DOCS=await own('listDocs');const its=DOCS.map(srvItem);
+ /* הרשימה מהפעם הקודמת (sd.docs) מוצגת מיד. ברקע נטענת הרשימה מהשרת, והמסך מתעדכן רק אם משהו השתנה */
+ const show=list=>{DOCS=list;const its=list.map(srvItem);
   if(DRAFT){const same=its.filter(x=>norm(x.name)===norm(DRAFT.name)),dn=DRAFT.done||[];
    const m=fin?(same.find(x=>dn.includes('send')?x.status!=='self':x.status==='self')||same[0])
      :same.find(x=>DRAFT.at<=Date.parse(x.srv.createdAt)+120000);
    if(m){m.draft=DRAFT;if(!fin)$('#docsDraft').innerHTML=''}else if(fin)its.unshift(localItem(DRAFT))}
-  ITEMS=its;renderRows();info.textContent=ITEMS.length?'':'עוד אין מסמכים. מסמך שתשלח לחתימה או תשמור ב־Drive יופיע כאן.'}
- catch(e){info.textContent=errMsg(e)}}
+  ITEMS=its;renderRows();info.textContent=ITEMS.length?'':'עוד אין מסמכים. מסמך שתשלח לחתימה או תשמור ב־Drive יופיע כאן.'};
+ const cached=LS.get('sd.docs',null),ck=cached&&JSON.stringify(cached);
+ if(cached)show(cached);else if(!ITEMS.length)info.innerHTML='<span class="spin"></span>טוען…';
+ try{const list=await own('listDocs');if(JSON.stringify(list)!==ck){LS.set('sd.docs',list);if(!DSEL)show(list);else DOCS=list}}
+ catch(e){if(!cached)info.textContent=errMsg(e)}}
 async function itemBytes(it){if(it.srv){if(!it.srv._bytes)it.srv._bytes=fromB64((await own('getPdf',it.srv.id)).pdf);return it.srv._bytes}
  if(it.draft.out)return it.draft.out;throw new Error('אין עותק שמור של הקובץ הסופי. פתחו ב"המשך עריכה" ושמרו שוב.')}
 $('#docsL').addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const it=ITEMS[b.closest('li').dataset.i];
@@ -730,12 +769,12 @@ $('#vwActs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');i
 
 /* ================= open a PDF ================= */
 $('#file').onchange=e=>{const f=e.target.files[0];e.target.value='';closeSheet();if(f)openFile(f)};
-async function openFile(file){if(!/\.pdf$/i.test(file.name||'')&&file.type!=='application/pdf'){toast('צריך קובץ PDF');return}openBytes(new Uint8Array(await file.arrayBuffer()),(file.name||'מסמך').replace(/\.pdf$/i,''))}
+async function openFile(file){if(!/\.pdf$/i.test(file.name||'')&&file.type!=='application/pdf'){toast('צריך קובץ PDF');return}openNew(new Uint8Array(await file.arrayBuffer()),(file.name||'מסמך').replace(/\.pdf$/i,''))}
 async function openBytes(bytes,name,preset){
  if(!pdfOk){toast('ספריות ה־PDF לא נטענו. בדקו חיבור ופתחו שוב.');return}
  let pdf;try{pdf=await pdfjsLib.getDocument({data:bytes.slice(),cMapUrl:PDFJS_DATA+'cmaps/',cMapPacked:true,standardFontDataUrl:PDFJS_DATA+'standard_fonts/'}).promise}catch(e){toast(e&&e.name==='PasswordException'?'הקובץ מוגן בסיסמה':'לא הצלחתי לפתוח את הקובץ');return}
  if(FM)hideField();
- S.doneActs=new Set();S.doneAt=0;S.outBytes=null;Object.assign(S,{ready:false,rtl:0,editSend:null,bytes,name,pdf,pages:[],fields:[],undo:[],text:'',summary:null,chat:[],imgs:null});
+ S.doneActs=new Set();S.doneAt=0;S.outBytes=null;Object.assign(S,{ready:false,rtl:0,editSend:null,inboxId:null,bytes,name,pdf,pages:[],fields:[],undo:[],text:'',summary:null,chat:[],imgs:null});
  $('#docName').textContent=name;S.zoom=2;setZoom(1);$('#sum').innerHTML='';$('#chat').hidden=true;$('#msgs').innerHTML='';$('#sumStatus').textContent='';
  $('#noteV').hidden=!S.note;$('#noteV').textContent=S.note;$('#editV').hidden=true;
  if(MODE==='owner'){if(cur!=='doc')go('doc')}else show('doc');
@@ -1295,7 +1334,7 @@ else{
  // תמונות רכב שעוד לא עלו (שלב 13): ממשיכים להעלות ברקע גם בלי לפתוח את מסך הרכב
  try{const u=carLink();if(u&&start!=='car'&&localStorage.getItem('signit_car_q')){const m=u.match(/^(.*\/exec)\?k=(.+)$/);if(m)loadCarJs().then(()=>window.SignitCar.resume({url:m[1],k:m[2]})).catch(()=>{})}}catch(e){}
  connUI(!!S.srv);msgPrev();if(S.srv)own('ping').then(r=>{S.hasApi=r.hasApiKey;connUI(true,r.email);pullSettings()}).catch(()=>connUI(false));
- if(Q.get('shared')&&'caches' in window){caches.open('sd-shared').then(async c=>{const r=await c.match('./shared-file');if(!r){toast('לא הגיע קובץ מהשיתוף');return}const name=decodeURIComponent(r.headers.get('X-Name')||'מסמך.pdf');const buf=new Uint8Array(await r.arrayBuffer());await c.delete('./shared-file');openBytes(buf,name.replace(/\.pdf$/i,''))}).catch(()=>{})}
+ if(Q.get('shared')&&'caches' in window){caches.open('sd-shared').then(async c=>{const r=await c.match('./shared-file');if(!r){toast('לא הגיע קובץ מהשיתוף');return}const name=decodeURIComponent(r.headers.get('X-Name')||'מסמך.pdf');const buf=new Uint8Array(await r.arrayBuffer());await c.delete('./shared-file');openNew(buf,name.replace(/\.pdf$/i,''))}).catch(()=>{})}
  if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(p.files&&p.files.length){const f=await p.files[0].getFile();openFile(f)}});
 }
 if(!pdfOk)toast('ספריות ה־PDF לא נטענו. בדקו חיבור ופתחו שוב.');
