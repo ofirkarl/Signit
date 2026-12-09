@@ -243,6 +243,22 @@ select.chip{padding:0 8px}
 .linkbox{word-break:break-all;background:var(--field);font-family:var(--mono);color:var(--mut);border-radius:10px;padding:10px 12px;font-size:13px;direction:ltr;text-align:left;margin:8px 0}
 .spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-inline-end:6px}
 @keyframes sp{to{transform:rotate(360deg)}}
+/* מסך הודעה (בעיקר לחותם): כרטיס במרכז המסך, סמל מצב מונפש, אותם צבעים ורכיבים כמו בשאר האפליקציה */
+.msgv{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 18px calc(24px + env(safe-area-inset-bottom))}
+.msgc{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px 22px 22px;text-align:center;box-shadow:0 1px 3px #0000000f,0 12px 40px #0000001a;animation:mIn .35s cubic-bezier(.2,.8,.2,1) both}
+.msgc .brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--mut);margin-bottom:18px}.msgc .brand img{width:26px;height:26px;border-radius:7px}
+.mico{width:84px;height:84px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;background:var(--accSoft);color:var(--acc);position:relative}
+.mico svg{width:42px;height:42px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.mico.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}.mico.err{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}.mico.info{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.mico.ok .chk{stroke-dasharray:30;stroke-dashoffset:30;animation:draw .5s .15s ease-out forwards}
+.mico.load::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:3px solid transparent;border-top-color:var(--acc);border-inline-start-color:var(--acc);animation:sp 1s linear infinite}
+.mico.load .ln{stroke-dasharray:10;stroke-dashoffset:10;animation:wr 1.6s ease-in-out infinite}.mico.load .ln.b{animation-delay:.25s}.mico.load .ln.c{animation-delay:.5s}
+.msgc h1{font-size:22px;line-height:1.3;margin:0 0 8px}.msgc p{color:var(--mut);margin:0 0 4px;font-size:15px;line-height:1.55}.msgc p:empty{display:none}
+.macts{display:flex;flex-direction:column;gap:10px;margin-top:20px}.macts:empty{display:none}.macts .btn1,.macts .btn2{width:100%}
+@keyframes mIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes wr{0%{stroke-dashoffset:10}45%,70%{stroke-dashoffset:0}100%{stroke-dashoffset:-10}}
+@media (prefers-reduced-motion:reduce){.msgc,.mico.ok .chk,.mico.load .ln{animation:none;stroke-dashoffset:0}.mico.load::after{animation-duration:3s}}
 /* pad */
 .modal{position:fixed;inset:0;background:#050610b3;display:none;place-items:center;z-index:70;padding:12px}
 .modal.on{display:grid}
@@ -390,7 +406,10 @@ body.carsign #v-car>.bar{display:none}
  <div class="vwacts grp" id="vwActs"></div>
  <div id="vwPages"><p class="muted center" id="vwInfo"></p></div>
 </section>
-<section class="view" id="v-msg" hidden><div class="wrap center"><h1 id="msgH"></h1><p class="muted" id="msgP"></p><div class="row" id="msgA" style="justify-content:center"></div></div></section>
+<section class="view" id="v-msg" hidden><div class="msgv"><div class="msgc" id="msgC">
+ <div class="brand"><img src="icon-192.png" alt=""><span>Signit</span></div>
+ <div class="mico" id="msgI" aria-hidden="true"></div>
+ <h1 id="msgH"></h1><p id="msgP"></p><div class="macts" id="msgA"></div></div></div></section>
 
 
 <input type="file" id="file" accept="application/pdf,.pdf" hidden>
@@ -456,7 +475,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 06:30';
+const BUILD='2026-12-10 07:00';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -1188,15 +1207,24 @@ $('#sdShare').onclick=async()=>{if(await shareLink(S.sendLink,S.name))actionDone
 $('#sdCopy').onclick=async()=>{try{await navigator.clipboard.writeText(S.sendLink);actionDone('send','הקישור לחתימה הועתק ✓')}catch(e){toast('לא הצלחתי להעתיק')}};
 
 /* ================= signer ================= */
-function message(h,p,actions){$('#msgH').textContent=h;$('#msgP').textContent=p||'';const a=$('#msgA');a.innerHTML='';(actions||[]).forEach(([t,fn,primary])=>{const b=document.createElement('button');b.className=primary?'btn1':'btn2';b.textContent=t;b.onclick=fn;a.appendChild(b)});show('msg')}
-async function startSigner(){message('טוען את המסמך…','');$('#msgH').insertAdjacentHTML('afterbegin','<span class="spin"></span>');
- try{const d=await api('getDoc',Q.get('d'),Q.get('t'));if(d.status==='signed'){message('המסמך הזה כבר נחתם','העותק החתום נמצא אצל השולח. תודה!');return}
+/* kind: load (מסמך עם שורות שנכתבות וטבעת מסתובבת), ok (וי שמצויר), info, err */
+const MICO={load:'<svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path class="ln" d="M9.5 11h6"/><path class="ln b" d="M9.5 14h6"/><path class="ln c" d="M9.5 17h4"/></svg>',
+ ok:'<svg viewBox="0 0 24 24"><path class="chk" d="M5 12.5l4.5 4.5L19 7.5"/></svg>',info:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>',
+ err:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>'};
+function message(h,p,actions,kind){kind=kind||'info';$('#msgH').textContent=h;$('#msgP').textContent=p||'';const i=$('#msgI');i.className='mico '+kind;i.innerHTML=MICO[kind]||MICO.info;
+ const a=$('#msgA');a.innerHTML='';(actions||[]).forEach(([t,fn,primary])=>{const b=document.createElement('button');b.className=primary?'btn1':'btn2';b.textContent=t;b.onclick=fn;a.appendChild(b)});
+ const c=$('#msgC');c.style.animation='none';void c.offsetWidth;c.style.animation='';show('msg')}
+async function startSigner(){message('טוען את המסמך…','רגע, המסמך בדרך אליך.',null,'load');
+ try{const d=await api('getDoc',Q.get('d'),Q.get('t'));if(d.status==='signed'){message('המסמך הזה כבר נחתם','העותק החתום נמצא אצל השולח. תודה!',null,'ok');return}
   S.note=d.note||'';await openBytes(fromB64(d.pdf),d.name,{fields:(d.fields||[]).map(f=>({...f,id:uid(),other:false,src:'sent',value:f.type==='check'?false:f.type==='date'?today():''}))});
   toast('ממלאים את השדות המסומנים וחותמים. "מילוי שדות" עובר עליהם אחד אחד.')}
- catch(e){const m=errMsg(e);if(/עודכן/.test(m)){message('המסמך עודכן','השולח עדכן את המסמך אחרי ששלח אותו. בקשו ממנו את הקישור החדש.');return}if(/בוטל/.test(m)){message('המסמך בוטל','השולח ביטל את המסמך, או שהקישור לא תקין. אם צריך לחתום, בקשו ממנו קישור חדש.');return}message('לא הצלחתי לפתוח את המסמך',m==='הקישור לא תקין'?'הקישור לא תקין או שפג תוקפו. בקשו מהשולח קישור חדש.':m,[['נסו שוב',()=>location.reload(),true]])}}
+ catch(e){const m=errMsg(e);if(/עודכן/.test(m)){message('המסמך עודכן','השולח עדכן את המסמך אחרי ששלח אותו. בקשו ממנו את הקישור החדש.');return}if(/בוטל/.test(m)){message('המסמך בוטל','השולח ביטל את המסמך, או שהקישור לא תקין. אם צריך לחתום, בקשו ממנו קישור חדש.');return}message('לא הצלחתי לפתוח את המסמך',m==='הקישור לא תקין'?'הקישור לא תקין או שפג תוקפו. בקשו מהשולח קישור חדש.':m,[['נסו שוב',()=>location.reload(),true]],'err')}}
 function submitSigned(){const f=sorted().find(x=>!hasVal(x));if(f){toast('יש עוד שדות למלא לפני השליחה');if(FM!==f.id)openField(f);return}
- busy($('#nextB'),async()=>{const b=await buildPdf();const signer=(S.fields.find(f=>f.type==='name'&&f.value)||{}).value||'';await api('submitSigned',Q.get('d'),Q.get('t'),{pdf:toB64(b),signer});
-  message('המסמך נחתם ונשלח. תודה!','עותק חתום נשמר אצל השולח. אפשר לשמור עותק גם לעצמך.',[['שמירת עותק',()=>saveToDevice(b,outName()),true],['שיתוף',()=>shareFile(b,outName())]])})}
+ /* בזמן השליחה מסך "שולח…" מונפש. בשגיאה חוזרים למסמך עם הודעה, והכול נשאר מלא */
+ busy($('#nextB'),async()=>{message('שולח את המסמך החתום…','זה לוקח כמה שניות. אל תסגרו את הדף.',null,'load');
+  try{const b=await buildPdf();const signer=(S.fields.find(f=>f.type==='name'&&f.value)||{}).value||'';await api('submitSigned',Q.get('d'),Q.get('t'),{pdf:toB64(b),signer});
+   message('המסמך נחתם ונשלח','תודה! עותק חתום נשמר אצל השולח. אפשר לשמור עותק גם לעצמך.',[['שמירת עותק',()=>saveToDevice(b,outName()),true],['שיתוף',()=>shareFile(b,outName())]],'ok')}
+  catch(e){show('doc');throw e}})}
 
 /* ================= agent ================= */
 async function pageImages(n){const out=[];for(const p of S.pages.slice(0,n)){const vp=p.page.getViewport({scale:1.5}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await p.page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;out.push(c.toDataURL('image/jpeg',.8).split(',')[1])}return out}
