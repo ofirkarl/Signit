@@ -443,7 +443,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 03:15';
+const BUILD='2026-12-10 03:30';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -479,7 +479,7 @@ const S={bytes:null,name:'',pdf:null,pages:[],fields:[],tool:null,undo:[],text:'
  summary:null,chat:[],imgs:null,srv:LS.get('sd.server',null),hasApi:false,sendLink:''};
 document.body.classList.add(MODE);
 if(MODE==='signer')$$('.own').forEach(e=>e.hidden=true);
-$('#remember').checked=MODE==='owner';
+$('#remember').checked=MODE==='owner';if(MODE==='signer')$('#remember').closest('label').hidden=true;/* החותם: בלי "לזכור את החתימה", והחתימה לא נשמרת במכשיר */
 
 const pdfOk=typeof pdfjsLib!=='undefined'&&typeof PDFLib!=='undefined';
 const PDFJS_DATA='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
@@ -1096,7 +1096,7 @@ function renderFonts(){const t=$('#typedI').value||'חתימה';$('#fonts').inne
 $('#typedI').oninput=renderFonts;
 const trim=c=>SignitShared.trimInk(c,6);
 $('#padOk').onclick=async()=>{let url;if(mode==='draw'){if(!inked){toast('ציירו חתימה קודם');return}url=trim(pad)}else{const t=$('#typedI').value.trim();if(!t){toast('הקלידו טקסט');return}try{await document.fonts.load(`140px "${font}"`,t)}catch(e){}const c=document.createElement('canvas');c.width=1400;c.height=320;const x=c.getContext('2d');x.font=`${font==='Heebo'?'500 110px':'150px'} "${font}", cursive`;x.fillStyle=ink;x.textBaseline='middle';x.direction=HEB.test(t)?'rtl':'ltr';x.textAlign='center';x.fillText(t,700,165);url=trim(c)}
- if(!url){toast('החתימה ריקה');return}S[padKind]=url;if($('#remember').checked)LS.set('pf.'+padKind,url);else LS.del('pf.'+padKind);const cb=padCb,kind=padKind;closePad();if(cb)cb();const n=autoSign(kind);renderSig();if(S.bytes){renderFields();if(FM)renderFP()}saveDraft();pushSettings();if(n>1)toast(`החתימה הוצבה ב־${n} שדות`)};
+ if(!url){toast('החתימה ריקה');return}S[padKind]=url;if(MODE==='owner'){if($('#remember').checked)LS.set('pf.'+padKind,url);else LS.del('pf.'+padKind)}const cb=padCb,kind=padKind;closePad();if(cb)cb();const n=autoSign(kind);renderSig();if(S.bytes){renderFields();if(FM)renderFP()}saveDraft();pushSettings();if(n>1)toast(`החתימה הוצבה ב־${n} שדות`)};
 $('#padCancel').onclick=closePad;
 function renderSig(){$$('[data-pv]').forEach(el=>{const k=el.dataset.pv;if(S[k]){el.innerHTML='';const i=new Image();i.src=S[k];i.alt='';el.appendChild(i)}else el.textContent=k==='sig'?'אין חתימה עדיין':'אין ראשי תיבות עדיין'})}
 document.addEventListener('click',e=>{const p=e.target.closest('[data-pad]');if(p){openPad(p.dataset.pad);return}const c=e.target.closest('[data-clear]');if(c){const k=c.dataset.clear;S[k]=null;LS.del('pf.'+k);renderSig();if(S.bytes)renderFields();pushSettings()}});
