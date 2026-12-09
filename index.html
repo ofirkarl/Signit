@@ -475,7 +475,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 07:30';
+const BUILD='2026-12-10 08:00';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -631,8 +631,16 @@ const norm=n=>String(n||'').replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,80);
 let DRAFT=null,ITEMS=[],DSEL=null; // DSEL: מצב בחירה של כמה מסמכים (Set של מזהים), או null
 function rowHtml(it,i){const pill=`<span class="st ${esc(it.status)}">${esc(it.label)}</span>`,sid=it.srv&&it.srv.id;
  const box=DSEL&&sid?`<label class="selbox"><input type="checkbox" data-sel="${esc(sid)}" ${DSEL.has(sid)?'checked':''} aria-label="בחירת ${esc(it.name)}"></label>`:'';
- const pend=it.srv&&it.srv.status==='pending',ed=pend&&it.srv.editable;
- const acts=DSEL?'':`<div class="grp"><button class="pri" data-a="view">צפייה</button>${ed?'<button data-a="sedit">עריכה</button>':`<button data-a="edit">${pend?'פתיחת עותק':'עריכה מחודשת'}</button>`}${it.srv&&it.srv.status==='signed'?'<button data-a="dup">שכפול לחתימה</button><button data-a="reset">איפוס החתימה</button>':''}${sid?`<button class="dng" data-a="cancel">${it.srv.status==='pending'?'ביטול':'מחיקה'}</button>`:''}</div>`;
+ /* כפתורים לפי מצב, הפעולה העיקרית ראשונה:
+    ממתין: שליחת הקישור · צפייה · עריכה (אותו מסמך, קישור חדש) · ביטול
+    נחתם: צפייה · החזרה לחתימה (מאפס ופותח שליחה של אותו קישור) · עריכה כמסמך חדש · מחיקה
+    שמרתי: צפייה · עריכה כמסמך חדש · מחיקה.  טיוטה במכשיר: המשך עריכה · צפייה */
+ const st=it.srv&&it.srv.status,B=[];
+ if(st==='pending'){B.push(['send','שליחת הקישור',1],['view','צפייה']);if(it.srv.editable)B.push(['sedit','עריכה']);B.push(['cancel','ביטול',2])}
+ else if(st==='signed')B.push(['view','צפייה',1],['resend','החזרה לחתימה'],['edit','עריכה כמסמך חדש'],['cancel','מחיקה',2]);
+ else if(sid)B.push(['view','צפייה',1],['edit','עריכה כמסמך חדש'],['cancel','מחיקה',2]);
+ else B.push(['edit','המשך עריכה',1],['view','צפייה']);
+ const acts=DSEL?'':`<div class="grp">${B.map(([a,l,k])=>`<button${k===1?' class="pri"':k===2?' class="dng"':''} data-a="${a}">${l}</button>`).join('')}</div>`;
  return `<li class="item doc s-${esc(it.status)}" data-i="${i}"><div class="h">${box}<span class="fi">${ICDOC}</span><div class="tt"><b>${esc(it.name)}</b><div class="ln">${pill}<span class="muted">${it.meta}</span></div></div></div>${acts}</li>`}
 /* שורת הבחירה מעל הרשימה (שלב 16ב): בחירה של כמה מסמכים, ביטול שלהם, ורענון (בונה את הרשימה מחדש בשרת) */
 function renderSel(){const n=ITEMS.filter(x=>x.srv).length,el=$('#docsSel'),on=!!(DSEL&&n&&S.srv);el.classList.toggle('on',on);$('#v-docs').classList.toggle('selmode',on);if(!n||!S.srv){el.innerHTML='';return}
@@ -672,15 +680,15 @@ async function loadDocs(){DSEL=null;const d=await IDB.get();DRAFT=d&&d.bytes?d:n
   ITEMS=its;renderRows();info.textContent=ITEMS.length?'':'עוד אין מסמכים. מסמך שתשלח לחתימה או תשמור ב־Drive יופיע כאן.'}
  catch(e){info.textContent=errMsg(e)}}
 async function itemBytes(it){if(it.srv){if(!it.srv._bytes)it.srv._bytes=fromB64((await own('getPdf',it.srv.id)).pdf);return it.srv._bytes}
- if(it.draft.out)return it.draft.out;throw new Error('אין עותק שמור של הקובץ הסופי. פתחו לעריכה מחודשת ושמרו שוב.')}
+ if(it.draft.out)return it.draft.out;throw new Error('אין עותק שמור של הקובץ הסופי. פתחו ב"המשך עריכה" ושמרו שוב.')}
 $('#docsL').addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const it=ITEMS[b.closest('li').dataset.i];
  if(b.dataset.a==='cancel'){cancelDocsUI([it.srv.id]);return}
  /* איפוס החתימה: חוזר ל"ממתין" עם אותו קישור. שכפול: מסמך חדש לחתימה עם קישור חדש */
- if(b.dataset.a==='reset'){if(!confirm(`לאפס את החתימה של "${it.name}"?
+ if(b.dataset.a==='send'){shareLink(signLink(it.srv.id,it.srv.token),it.name);return}
+ if(b.dataset.a==='resend'){if(!confirm(`להחזיר את "${it.name}" לחתימה?
 
-המסמך יחזור ל"ממתין לחתימה", והקישור שנשלח יעבוד שוב. העותק החתום יעבור לפח של Drive, ומשם אפשר לשחזר אותו 30 יום.`))return;
-  b.disabled=true;try{await own('resetSigned',it.srv.id);toast('החתימה אופסה. המסמך ממתין לחתימה');await loadDocs()}catch(err){toast(errMsg(err));b.disabled=false}return}
- if(b.dataset.a==='dup'){b.disabled=true;try{const r=await own('dupSend',it.srv.id);await loadDocs();toast('נוצר עותק חדש לחתימה');await shareLink(signLink(r.id,r.token),r.name)}catch(err){toast(errMsg(err));b.disabled=false}return}
+החתימה הקיימת תימחק (העותק החתום עובר לפח של Drive, ואפשר לשחזר אותו 30 יום), והמסמך יחזור ל"ממתין לחתימה" עם אותו קישור. מיד אחר כך תיפתח שליחת הקישור.`))return;
+  b.disabled=true;try{const r=await own('resetSigned',it.srv.id);await loadDocs();toast('המסמך חזר לחתימה');await shareLink(signLink(r.id,r.token),it.name)}catch(err){toast(errMsg(err));b.disabled=false}return}
  const t=b.textContent;b.disabled=true;b.innerHTML='<span class="spin"></span>';
  try{if(b.dataset.a==='view')await openViewer(it);
   else if(b.dataset.a==='sedit')await editSent(it);
