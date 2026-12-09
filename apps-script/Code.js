@@ -40,7 +40,7 @@ function doPost(e) {
 
 const API = {
   ping: ping, getSettings: getSettings, saveSettings: saveSettings, setApiKey: setApiKey,
-  createSend: createSend, getEditDoc: getEditDoc, updateSend: updateSend, resetSigned: resetSigned, dupSend: dupSend, getDoc: getDoc, submitSigned: submitSigned,
+  createSend: createSend, getEditDoc: getEditDoc, updateSend: updateSend, resetSigned: resetSigned, dupSend: dupSend, renameDoc: renameDoc, getDoc: getDoc, submitSigned: submitSigned,
   saveSigned: saveSigned, listDocs: listDocs, getPdf: getPdf, ask: ask, cancelDocs: cancelDocs
 };
 
@@ -225,6 +225,21 @@ function updateSend(k, id, d) {
 }
 
 /** מסמך שחתמתי עליו בעצמי, לשמירה ב-Drive */
+/* שינוי שם של מסמך: ברשומה, ברשימה, ובשמות התיקייה והקבצים ב-Drive (מחליפים רק את חלק השם, הקידומת נשארת) */
+function renameDoc(k, id, name) {
+  checkKey_(k);
+  name = safe_(name);
+  return withLock_(() => {
+    const x = loadRec_(id), rec = x.rec, old = rec.name;
+    if (name === old) return { id: rec.id, name: name };
+    const swap = n => n.indexOf(old) >= 0 ? n.split(old).join(name) : n;
+    try { const fd = DriveApp.getFolderById(rec.folderId); fd.setName(swap(fd.getName())); } catch (err) {}
+    ['srcId', 'origId', 'signedId'].forEach(key => { if (rec[key]) { try { const f = DriveApp.getFileById(rec[key]); f.setName(swap(f.getName())); } catch (err) {} } });
+    rec.name = name; rec.updatedAt = new Date().toISOString();
+    writeRec_(x); indexPut_(rec);
+    return { id: rec.id, name: name };
+  });
+}
 /* איפוס חתימה: מסמך שנחתם חוזר ל"ממתין לחתימה" עם אותו קישור. העותק החתום עובר לפח של Drive (אפשר לשחזר 30 יום). */
 function resetSigned(k, id) {
   checkKey_(k);
