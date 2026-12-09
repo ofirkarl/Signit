@@ -436,7 +436,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-09 22:30';
+const BUILD='2026-12-09 23:15';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -727,8 +727,14 @@ function lineLabel(p,bl,fh,blanks){const L=lineInfo(p,bl,fh,blanks);const R=bl.x
 /* אחרי הזיהוי בשורה: (1) "ביום __ לחודש __ שנת __": סביב שדה החודש, השדה שלפניו הוא היום והשדה שאחריו הוא השנה,
    לפי הסדר בשורה. זה מתקן גם מקרה שבו המילים שויכו לריק הלא נכון.
    (2) שדות בשתי שורות צפופות לא עולים זה על זה, כדי שכל אחד יהיה ברור ו"הבא" יעבור על שניהם. */
-function tidyLines(L){const rtl=S.rtl>=0,same=(a,b)=>a.ly!=null&&b.ly!=null&&Math.abs(a.ly-b.ly)<(a.fh||11)*.6;
+function tidyLines(L,p){const rtl=S.rtl>=0,same=(a,b)=>a.ly!=null&&b.ly!=null&&Math.abs(a.ly-b.ly)<(a.fh||11)*.6;
  const ok=(o,t)=>o&&!o.other&&(o.type===t||o.type==='text'||o.type==='dday'||o.type==='dyear');
+ /* שורה שהמילים שלה הן "ביום", "לחודש", "שנת", ומספר הריקים בה שווה למספר המילים: לפי הסדר יום, חודש, שנה.
+    לא סומכים על שיוך המילה לריק, כי pdf.js מערבב את הסדר בעברית עם קווים, ובכל מכשיר זה יוצא אחרת. */
+ const KW=[[/(^|[^א-ת])ב?יום([^א-ת]|$)/,'dday','ביום'],[/[לב]חודש/,'dmonth','לחודש'],[/(^|[^א-ת])ב?שנת([^א-ת]|$)/,'dyear','שנת']],done=new Set();
+ for(const f of L){if(done.has(f)||f.ly==null)continue;const row=L.filter(o=>same(o,f)&&!o.other&&TEXTY(o)).sort((a,b)=>rtl?(b.x+b.w)-(a.x+a.w):a.x-b.x);row.forEach(o=>done.add(o));
+  const fh=f.fh||11,txt=(p.items||[]).filter(it=>Math.abs(it.base-f.ly)<fh*.9).map(it=>it.s).join(' '),kw=KW.filter(k=>k[0].test(txt));
+  if(kw.length>=2&&row.length===kw.length)row.forEach((o,i)=>{o.type=kw[i][1];o.label=kw[i][2];delete o.noAuto;o.value='';delete o.auto})}
  for(const m of L.filter(f=>f.type==='dmonth')){const row=L.filter(o=>same(o,m)).sort((a,b)=>rtl?(b.x+b.w)-(a.x+a.w):a.x-b.x),i=row.indexOf(m),d=row[i-1],y=row[i+1];
   for(const[o,t,l]of[[d,'dday','ביום'],[y,'dyear','שנת']])if(ok(o,t)){o.type=t;o.label=l;delete o.noAuto;o.value='';delete o.auto}}
  for(const f of L){if(!TEXTY(f)||f.ly==null)continue;const up=L.filter(o=>o!==f&&o.ly!=null&&o.ly<f.ly&&o.ly>f.ly-f.h&&o.x<f.x+f.w&&o.x+o.w>f.x).sort((a,b)=>b.ly-a.ly)[0];
@@ -812,12 +818,12 @@ async function detectPage(p,addFields){
  if(addFields){
   const formRects=out.slice();
   if(MODE==='owner'){await scanPage(p);
-   const blanks=findBlanks(p);for(const bl of blanks){const fh=fontNear(p,bl.ly-2);const same=(p.items||[]).filter(it=>it.s.trim()&&Math.abs(it.base-bl.ly)<fh*.9&&it.x<bl.x+bl.w+220&&it.x+it.w>bl.x-220);if(same.length&&bl.ly<Math.max(...same.map(i=>i.base))-fh*.15)continue;const r0={x:bl.x,y:bl.ly-12,w:bl.w,h:12};if(formRects.some(f=>overlap(f,r0)>.2))continue;if(!nearText(p,bl,fh))continue;
+   const blanks=findBlanks(p);for(const bl of blanks){const fh=fontNear(p,bl.ly-2);const same=(p.items||[]).filter(it=>it.s.trim()&&Math.abs(it.base-bl.ly)<fh*.9&&it.x<bl.x+bl.w+220&&it.x+it.w>bl.x-220);if(same.length&&bl.ly<Math.max(...same.map(i=>i.base))-fh*.15)continue;if(!same.length&&bl.w>vp.width*.6)continue;/* קו רחב בלי טקסט באותה שורה הוא מסגרת, לא שדה */const r0={x:bl.x,y:bl.ly-12,w:bl.w,h:12};if(formRects.some(f=>overlap(f,r0)>.2))continue;if(!nearText(p,bl,fh))continue;
     const label=lineLabel(p,bl,fh,blanks),next=lineNext(p,bl,fh,blanks),MONTH=/^(ינואר|פברואר|מרץ|מרס|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)/;
-    const lastW=label.trim().split(/\s+/).pop()||'';let t=classify(label),noAuto=false;
-    if(MONTH.test(next.replace(/[^א-ת]/g,''))){t='dday';noAuto=!/ב?יום$/.test(lastW)}else if(MONTH.test(lastW.replace(/[^א-ת]/g,''))){t='dyear';noAuto=true}else if(t==='date'&&/תאריך/.test(lastW)&&!/^תאריך:?$/.test(label.trim()))noAuto=true;let h=clamp(fh*1.5,9,26);if(t==='sig'||t==='ini')h=clamp(bl.w*.3,22,46);
-    const nf=mk(p.n,{x:bl.x,y:bl.ly-h,w:bl.w,h},t,label,'auto');if(noAuto)nf.noAuto=1;if(t==='dday'&&noAuto)nf.label=(label?label+' · ':'')+'יום';if(t==='dyear'&&noAuto)nf.label=label+' · שנה';nf.ly=bl.ly;nf.fh=fh;nf.w0=bl.w;nf.l0=bl.x;nf.r0=bl.x+bl.w;nf.c0=bl.x+bl.w/2;out.push(nf)}tidyLines(out.filter(f=>f.page===p.n&&f.src==='auto'))}
-  for(const it of items){const s=it.s.trim();if(s.length>30||!/חתימ|signature/i.test(s)||BL1.test(s))continue;
+    const lastW=label.trim().split(/\s+/).pop()||'';let t=classify(label),noAuto=false;const sigHead=(p.items||[]).some(it=>/עלs*החתום|ולראיה|in witness/i.test(it.s)&&it.base<bl.ly-fh*.5&&bl.ly-it.base<110);
+    if(MONTH.test(next.replace(/[^א-ת]/g,''))){t='dday';noAuto=!/ב?יום$/.test(lastW)}else if(MONTH.test(lastW.replace(/[^א-ת]/g,''))){t='dyear';noAuto=true}else if(t==='date'&&/תאריך/.test(lastW)&&!/^תאריך:?$/.test(label.trim()))noAuto=true;if(sigHead&&t==='text')t='sig';let h=clamp(fh*1.5,9,26);if(t==='sig'||t==='ini')h=clamp(bl.w*.3,22,46);
+    const nf=mk(p.n,{x:bl.x,y:bl.ly-h,w:bl.w,h},t,label,'auto');if(noAuto)nf.noAuto=1;if(t==='dday'&&noAuto)nf.label=(label?label+' · ':'')+'יום';if(t==='dyear'&&noAuto)nf.label=label+' · שנה';nf.ly=bl.ly;nf.fh=fh;nf.w0=bl.w;nf.l0=bl.x;nf.r0=bl.x+bl.w;nf.c0=bl.x+bl.w/2;out.push(nf)}tidyLines(out.filter(f=>f.page===p.n&&f.src==='auto'),p)}
+  for(const it of items){const s=it.s.trim();if(s.length>30||!/^[s"'״”“(]*(חתימ|signature)/i.test(s)||/[.,;]s*$/.test(s)||s.split(/s+/).length>4||BL1.test(s))continue;
    if(out.some(f=>f.type==='sig'&&Math.abs((f.y+f.h)-it.base)<45&&f.x<it.x+it.w+170&&f.x+f.w>it.x-170))continue;
    const r=/:\s*$/.test(s)||/^:/.test(s)?{x:it.dir==='rtl'?it.x-150:it.x+it.w+8,y:it.base-30,w:140,h:32}:{x:it.x+it.w/2-70,y:it.y-38,w:140,h:32};
    r.x=clamp(r.x,4,vp.width-r.w-4);r.y=clamp(r.y,4,vp.height-r.h-4);out.push(mk(p.n,r,'sig',s.replace(/:/g,''),'auto'))}
