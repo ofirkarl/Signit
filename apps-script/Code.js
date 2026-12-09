@@ -194,10 +194,11 @@ function createSend(k, d) {
 /* עריכת מסמך שנשלח (שלב 16ד). getEditDoc מחזיר את הקובץ המקורי ואת כל השדות כמו לפני השליחה.
    updateSend שומר את ה-PDF החדש לחתימה, מעביר את הקודם לפח, ונותן קוד חדש לקישור. הקוד הישן נשמר ב-oldTokens,
    כדי שמי שפותח את הקישור הישן יראה "המסמך עודכן". */
-function getEditDoc(k, id) {
+/* copy: עריכה מחודשת של מסמך שנחתם או נשמר, כמסמך חדש (מותר בכל מצב) */
+function getEditDoc(k, id, copy) {
   checkKey_(k);
   const rec = loadRec_(id).rec;
-  if (rec.status !== 'pending') throw new Error('אפשר לערוך רק מסמך שממתין לחתימה');
+  if (!copy && rec.status !== 'pending') throw new Error('אפשר לערוך רק מסמך שממתין לחתימה');
   if (!rec.origId || !rec.editFields) throw new Error('המסמך נשלח לפני שהעריכה נוספה, ולכן אי אפשר לערוך אותו. אפשר לבטל אותו ולשלוח מחדש.');
   return { name: rec.name, note: rec.note || '', to: rec.to || '', fields: rec.editFields,
     orig: Utilities.base64Encode(DriveApp.getFileById(rec.origId).getBlob().getBytes()) };
@@ -231,6 +232,11 @@ function saveSigned(k, d) {
   x.rec.signedId = folder.createFile(pdfBlob_(d.pdf, 'חתום - ' + x.rec.name)).getId();
   x.rec.signedAt = x.rec.createdAt;
   if (d.summary) x.rec.summary = d.summary;
+  // גם כאן נשמרים הקובץ המקורי וכל השדות, כדי ש"עריכה מחודשת" תפתח את השדות מחדש
+  if (d.orig) {
+    x.rec.origId = folder.createFile(pdfBlob_(d.orig, 'מקור - ' + x.rec.name)).getId();
+    if (JSON.stringify(d.edit || []).length < 400000) x.rec.editFields = d.edit || [];
+  }
   withLock_(() => { createRec_(x); indexPut_(x.rec); });
   return { id: x.rec.id, folderUrl: folder.getUrl() };
 }

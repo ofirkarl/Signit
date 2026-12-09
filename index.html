@@ -456,7 +456,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 06:00';
+const BUILD='2026-12-10 06:30';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -659,9 +659,13 @@ $('#docsL').addEventListener('click',async e=>{const b=e.target.closest('[data-a
  const t=b.textContent;b.disabled=true;b.innerHTML='<span class="spin"></span>';
  try{if(b.dataset.a==='view')await openViewer(it);
   else if(b.dataset.a==='sedit')await editSent(it);
+  else if(b.dataset.a==='edit'&&it.srv&&it.srv.editable&&it.srv.status!=='pending')await reeditSent(it);
   else if(it.draft)await openBytes(it.draft.bytes,it.draft.name,Object.assign({},it.draft,{done:[],doneAt:0,out:null}));
   else{await openBytes((await itemBytes(it)).slice(),it.name);toast('נפתח עותק של המסמך לעריכה')}}
  catch(err){toast(errMsg(err))}b.disabled=false;b.textContent=t});
+/* עריכה מחודשת של מסמך שנחתם או נשמר: הקובץ המקורי עם כל השדות והערכים שלך, כמסמך חדש. שדות של הצד השני נפתחים ריקים */
+async function reeditSent(it){const r=await own('getEditDoc',it.srv.id,true);
+ await openBytes(fromB64(r.orig),r.name,{fields:(r.fields||[]).map(f=>({...f,value:f.other?(f.type==='check'?false:''):f.value}))});toast('המסמך נפתח מחדש עם כל השדות')}
 /* עריכת מסמך שנשלח (שלב 16ד): פותח את הקובץ המקורי עם כל השדות, ובשליחה נוצר קישור חדש */
 async function editSent(it){const r=await own('getEditDoc',it.srv.id);
  await openBytes(fromB64(r.orig),r.name,{fields:r.fields,editSend:{id:it.srv.id,note:r.note,to:r.to}});toast('עריכת מסמך שנשלח')}
@@ -1165,7 +1169,7 @@ function renderFinish(){const rev=S.fields.filter(f=>!f.other&&toReview(f)).leng
  $('#fnSend').disabled=!S.srv||!theirs;$('#fnSendS').textContent=!S.srv?'צריך לחבר את שרת המסמכים בהגדרות':theirs?`${theirs} שדות יחכו לחותם`:'קודם סמנו ב"שדות" אילו שדות ימלא הצד השני'}
 $('#fnDev').onclick=()=>busy($('#fnDev'),async()=>{if(await saveToDevice(await mineBuilt(),outName())!==false)actionDone('dev','הקובץ נשמר במכשיר ✓')});
 $('#fnShare').onclick=()=>busy($('#fnShare'),async()=>{const r=await shareFile(await mineBuilt(),outName());if(r==='shared')actionDone('share','הקובץ שותף ✓');else if(r==='saved')actionDone('dev','השיתוף לא נתמך כאן, הקובץ נשמר במכשיר ✓')});
-$('#fnDrive').onclick=()=>busy($('#fnDrive'),async()=>{await own('saveSigned',{name:S.name,pdf:toB64(await mineBuilt()),summary:S.summary});actionDone('drive','נשמר ב־Drive ✓')});
+$('#fnDrive').onclick=()=>busy($('#fnDrive'),async()=>{await own('saveSigned',{name:S.name,pdf:toB64(await mineBuilt()),summary:S.summary,orig:toB64(S.bytes),edit:JSON.parse(JSON.stringify(S.fields))});actionDone('drive','נשמר ב־Drive ✓')});
 $('#fnSend').onclick=()=>{$('#fnMenu').hidden=true;$('#sdForm').hidden=false;if(S.editSend){$('#sdTo').value=S.editSend.to||'';$('#sdNote').value=S.editSend.note||''}$('#sdGo').textContent=S.editSend?'עדכון ויצירת קישור חדש':'יצירת קישור לחתימה'};
 $('#sdBack').onclick=()=>{$('#fnMenu').hidden=false;$('#sdForm').hidden=true};
 const signLink=(id,t)=>depId()===DEF_DEP&&/^[0-9a-f]{8}$/i.test(id)&&/^[0-9a-f]{12,40}$/i.test(t)?`${location.origin}${location.pathname}?p=${id}${t}`:`${location.origin}${location.pathname}?s=${encodeURIComponent(depId())}&d=${encodeURIComponent(id)}&t=${encodeURIComponent(t)}`;
