@@ -114,6 +114,7 @@ button,label[for]{cursor:pointer}
 .doc.s-signed .fi,.doc.s-self .fi{background:#5EEAD414;color:var(--ok)}.doc.s-pending .fi,.doc.s-draft .fi{background:#FBBF2414;color:var(--warn)}
 .doc .tt{flex:1;min-width:0}.doc .tt b{display:inline;overflow-wrap:anywhere;line-height:1.35}.doc .tt .ln{margin-top:2px}
 .ren{border:0;background:none;color:var(--mut);width:32px;height:32px;padding:0;margin-inline-start:2px;display:inline-grid;place-items:center;vertical-align:-8px;border-radius:8px}.ren svg{width:17px;height:17px}.ren:active{background:var(--b2)}
+.rnm{position:fixed;inset:0;z-index:200;background:#0008;display:flex;align-items:flex-start;justify-content:center;padding:18vh 16px 16px}.rnb{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px #0006}.rnb h2{margin:0;font-size:18px}.rnb input{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 12px;font:inherit;font-size:16px}.rnb .chip{align-self:flex-start}.rnb .row{display:flex;gap:8px}.rnb .row .btn1{flex:2}.rnb .row .btn2{flex:1}
 .doc .ln{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:4px}.doc .ln .muted{font-size:13px}
 .doc .selbox{align-self:center}
 .grp{display:flex;margin-top:12px;background:var(--field);border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -494,7 +495,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 11:30';
+const BUILD='2026-12-10 12:00';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -647,20 +648,28 @@ async function renderInbox(){const L=await INBOX.list(),n=$('#inboxN'),box=$('#i
  box.innerHTML=L.length?L.map(x=>`<div class="ir" data-id="${esc(x.id)}"><span class="fi2">${FI}</span><div class="nm"><b>${esc(x.name)}</b>${RENBTN.replace('class="ren"','class="ren" data-f="ren"')}<small>הועלה ${esc(new Date(x.at).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}))}</small></div><button class="o" data-f="open">פתיחה</button><button class="x" data-f="del" aria-label="מחיקה">מחיקה</button></div>`).join(''):'<div class="empty">אין כאן קבצים. כל קובץ שתעלו יחכה כאן עד שתתחילו לערוך אותו.</div>'}
 $('#inboxB').onclick=()=>{const b=$('#inboxB'),o=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',o);$('#inboxL').hidden=!o;if(o)renderInbox()};
 $('#inboxL').addEventListener('click',async e=>{const b=e.target.closest('[data-f]');if(!b)return;const id=b.closest('.ir').dataset.id,x=(await INBOX.list()).find(y=>y.id===id);if(!x)return;
- if(b.dataset.f==='ren'){const n=askName(x.name);if(!n)return;await IDB.kset('fl',(await INBOX.list()).map(y=>y.id===id?{...y,name:n}:y));if(S.inboxId===id){S.name=n;$('#docName').textContent=n}renderInbox();toast('השם עודכן');return}
+ if(b.dataset.f==='ren'){const n=await askName(x.name);if(!n)return;await IDB.kset('fl',(await INBOX.list()).map(y=>y.id===id?{...y,name:n}:y));if(S.inboxId===id){S.name=n;$('#docName').textContent=n}renderInbox();toast('השם עודכן');return}
  if(b.dataset.f==='del'){if(!confirm(`למחוק את "${x.name}" מהטיוטות?`))return;await INBOX.del(id);renderInbox();return}
  const bytes=await INBOX.get(id);if(!bytes){toast('הקובץ לא נמצא');await INBOX.del(id);renderInbox();return}await openBytes(bytes,x.name);S.inboxId=id});
 let dT;function saveDraft(){if(!S.bytes||MODE!=='owner')return;if(S.inboxId&&S.undo.length){INBOX.del(S.inboxId);S.inboxId=null}/* התחילו לערוך: יוצא מתיקיית הטיוטות */clearTimeout(dT);dT=setTimeout(()=>IDB.put({bytes:S.bytes,name:S.name,fields:S.fields,summary:S.summary,done:[...S.doneActs],doneAt:S.doneAt||0,out:S.outBytes||null,editSend:S.editSend||null,inboxId:S.inboxId||null,at:Date.now()}),600)}
 /* שינוי שם: עיפרון ליד השם. askName מציע שם בלי תאריך-שעה שהטלפון מוסיף בשיתוף (_261209_223312) */
 const RENBTN='<button class="ren" type="button" aria-label="שינוי שם"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button>';
-function askName(cur){const sug=String(cur||'').replace(/(_\d{6}){1,2}_?$/,'').replace(/_?\d{6}_\d{6}_?$/,'').trim()||cur;const n=prompt('שם המסמך',sug);return n==null?null:(n.replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,80)||null)}
+/* חלון שינוי שם: השם המלא כפי שהוא (כולל התאריך), וכפתור "הסרת התאריך" כשיש תאריך-שעה של הטלפון בסוף */
+const stripStamp=s=>String(s||'').replace(/(_\d{6}){1,2}_?$/,'').replace(/_?\d{6}_\d{6}_?$/,'').trim();
+function askName(cur){return new Promise(res=>{const d=document.createElement('div');d.className='rnm';const has=stripStamp(cur)!==String(cur||'').trim();
+ d.innerHTML=`<div class="rnb" role="dialog" aria-modal="true" aria-labelledby="rnT"><h2 id="rnT">שם המסמך</h2><input id="rnI" dir="auto" autocomplete="off">${has?'<button class="chip" id="rnS" type="button">הסרת התאריך מהשם</button>':''}<div class="row"><button class="btn1" id="rnOk">שמירה</button><button class="btn2" id="rnNo">ביטול</button></div></div>`;
+ document.body.appendChild(d);const i=d.querySelector('#rnI');i.value=cur||'';setTimeout(()=>i.focus(),50);
+ const done=v=>{d.remove();res(v==null?null:(v.replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,80)||null))};
+ if(has)d.querySelector('#rnS').onclick=()=>{i.value=stripStamp(i.value)||i.value;i.focus()};
+ d.querySelector('#rnOk').onclick=()=>done(i.value);d.querySelector('#rnNo').onclick=()=>done(null);d.onclick=e=>{if(e.target===d)done(null)};
+ i.onkeydown=e=>{if(e.key==='Enter')done(i.value);if(e.key==='Escape')done(null)}})}
 async function draftCard(box,d){if(!d||!d.bytes){box.innerHTML='';return}const dn=d.done||[],fin=dn.length>0,when=new Date(fin&&d.doneAt||d.at).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'});
  const pill=!fin&&d.editSend?'<span class="st draft">עריכה של מסמך שנשלח · עוד לא נשלחה</span>':!fin?'<span class="st draft">טיוטה</span>':dn.includes('send')?'<span class="st pending">נשלח · ממתין לחתימה</span>':'<span class="st signed">הושלם</span>';
  const sub=!fin?`נשמרה ${esc(when)}`:`${esc(doneText(dn))} · ${esc(when)}`+(dn.includes('send')?'<br>המסמך החתום יחזור אליך ל־Drive ויופיע ברשימה למטה':'');
  box.innerHTML=`<div class="item doc s-${!fin?'draft':dn.includes('send')?'pending':'signed'}${fin?' fin':''}"><div class="h"><span class="fi">${ICDOC}</span><div class="tt"><b></b><div class="ln">${pill}<span class="muted">${sub}</span></div></div></div><div class="grp">${fin?'<button class="pri" data-a="open">פתיחה</button><button data-a="del">הסרה מהרשימה</button>':'<button class="pri" data-a="open">המשך עריכה</button><button class="dng" data-a="del">מחיקה</button>'}</div></div>`;
  box.querySelector('b').textContent=d.name;box.querySelector('b').insertAdjacentHTML('afterend',RENBTN);
  /* שינוי השם גם במסמך שפתוח בעורך (אחרת השמירה הבאה מחזירה את השם הישן) */
- box.querySelector('.ren').onclick=async()=>{const n=askName(d.name);if(!n)return;if(S.bytes&&S.name===d.name){S.name=n;$('#docName').textContent=n}clearTimeout(dT);d.name=n;await IDB.put(d);box.querySelector('b').textContent=n;toast('השם עודכן')};
+ box.querySelector('.ren').onclick=async()=>{const n=await askName(d.name);if(!n)return;if(S.bytes&&S.name===d.name){S.name=n;$('#docName').textContent=n}clearTimeout(dT);d.name=n;await IDB.put(d);box.querySelector('b').textContent=n;toast('השם עודכן')};
  box.querySelector('[data-a=open]').onclick=()=>openBytes(d.bytes,d.name,d);box.querySelector('[data-a=del]').onclick=()=>{IDB.clear();box.innerHTML=''};
  /* איפוס לטיוטות: הקובץ המקורי (בלי מה שמולא) חוזר לתיקיית הטיוטות, והטיוטה נמחקת */
  if(!fin){const g=box.querySelector('.grp');g.insertAdjacentHTML('beforeend','<button data-a="toinbox">איפוס לטיוטות</button>');
@@ -734,7 +743,7 @@ async function itemBytes(it){if(it.srv){if(!it.srv._bytes)it.srv._bytes=fromB64(
 $('#docsL').addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const it=ITEMS[b.closest('li').dataset.i];
  if(b.dataset.a==='cancel'){cancelDocsUI([it.srv.id]);return}
  /* איפוס החתימה: חוזר ל"ממתין" עם אותו קישור. שכפול: מסמך חדש לחתימה עם קישור חדש */
- if(b.dataset.a==='ren'){const n=askName(it.name);if(!n||n===it.name)return;b.disabled=true;
+ if(b.dataset.a==='ren'){const n=await askName(it.name);if(!n||n===it.name)return;b.disabled=true;
   try{await own('renameDoc',it.srv.id,n);const c=LS.get('sd.docs',[]).map(x=>x.id===it.srv.id?{...x,name:n}:x);LS.set('sd.docs',c);toast('השם עודכן');await loadDocs()}catch(err){toast('השם לא עודכן: '+errMsg(err));b.disabled=false}return}
  if(b.dataset.a==='send'){shareLink(signLink(it.srv.id,it.srv.token),it.name);return}
  if(b.dataset.a==='resend'){if(!confirm(`להחזיר את "${it.name}" לחתימה?
