@@ -358,7 +358,7 @@ body.carsign #v-car>.bar{display:none}
   <div class="sec">הודעה ללקוח</div>
   <div class="card">
    <div class="fld"><label for="sendMsg">הטקסט שנשלח עם הקישור לחתימה</label><textarea id="sendMsg" style="min-height:90px"></textarea></div>
-   <p class="muted" style="margin:0 0 6px">כתבו {מסמך} ו־{שם} בדיוק כך, עם הסוגריים. במקומם ייכנסו שם המסמך והשם שלך מהפרטים למעלה.</p>
+   <p class="muted" style="margin:0 0 6px">כתבו {מסמך} ו־{שם} בדיוק כך, עם הסוגריים. במקומם ייכנסו שם המסמך והשם שלך מהפרטים למעלה. הקישור יופיע בשורה נפרדת בסוף, או במקום שבו תכתבו {קישור}. שורות ריקות ואימוג'י נשמרים.</p>
    <div class="muted" style="font-size:13px;margin-bottom:4px">כך הלקוח יראה את ההודעה:</div>
    <div id="sendMsgPrev" dir="rtl" style="white-space:pre-wrap;background:#0B3D2E;color:#E9EDEF;border-radius:12px 12px 2px 12px;padding:10px 12px;margin:0 0 10px;font-size:15px;line-height:1.45;overflow-wrap:anywhere"></div>
    <button class="btn2 wide" id="sendMsgReset">החזרה לנוסח הרגיל</button>
@@ -475,7 +475,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 08:00';
+const BUILD='2026-12-10 08:30';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -577,7 +577,7 @@ const prioEl=$('#prio'),aboutEl=$('#aboutMe');prioEl.value=LS.get('pf.prio',DEF_
 prioEl.oninput=()=>{LS.set('pf.prio',prioEl.value);pushSettings()};
 const DEF_SENDMSG='שלום, המסמך "{מסמך}" נשלח אליך לחתימה מאת {שם}.\nפותחים את הקישור, קוראים וחותמים:',sendMsgEl=$('#sendMsg');sendMsgEl.value=LS.get('pf.sendmsg',DEF_SENDMSG);
 /* הדמיה של ההודעה מתחת לתיבה, עם שם המסמך הפתוח (או שם לדוגמה) וקישור לדוגמה */
-function msgPrev(){$('#sendMsgPrev').textContent=sendText(S.name||'הסכם לדוגמה')+'\n'+location.origin+location.pathname+'?p=1a2b3c4d5e6f7a8b9c0d1e2f'}
+function msgPrev(){$('#sendMsgPrev').textContent=sendText(S.name||'הסכם לדוגמה',location.origin+location.pathname+'?p=1a2b3c4d5e6f7a8b9c0d1e2f')}
 $('#profile').addEventListener('input',()=>msgPrev());
 sendMsgEl.oninput=()=>{LS.set('pf.sendmsg',sendMsgEl.value);pushSettings();msgPrev()};$('#sendMsgReset').onclick=()=>{sendMsgEl.value=DEF_SENDMSG;sendMsgEl.oninput();toast('הנוסח הרגיל הוחזר')};aboutEl.oninput=()=>{LS.set('pf.about',aboutEl.value);pushSettings()};
 /* המפתח לא מוחזר לשדה (וגם השדות אינם type=password), כדי שכרום לא יחשוב שזה טופס כניסה ויציע לשמור סיסמה בכל מעבר מסך */
@@ -1209,14 +1209,17 @@ const signLink=(id,t)=>depId()===DEF_DEP&&/^[0-9a-f]{8}$/i.test(id)&&/^[0-9a-f]{
 /* שם מסמך נקי להודעה: בלי סיומת, מקפים, קווים תחתונים ותאריך-שעה של קובץ בסוף */
 const niceName=n=>String(n||'מסמך').replace(/\.pdf$/i,'').replace(/[_\-]+/g,' ').replace(/(\s\d{6}){1,2}\s*$/,'').replace(/\s+/g,' ').trim()||'מסמך';
 /* נוסח ההודעה נערך בהגדרות (pf.sendmsg, נשמר גם בשרת). כשאין שם בפרטים, "מאת {שם}" יורד */
-const sendText=name=>{const me=(S.profile&&S.profile.name||'').trim();let t=sendMsgEl.value.trim()||DEF_SENDMSG;if(!me)t=t.replace(/\s*מאת\s*\{שם\}/g,'');return t.replace(/\{מסמך\}/g,niceName(name)).replace(/\{שם\}/g,me)};
+/* ההודעה המלאה כולל הקישור, בדיוק כפי שנכתבה (רווחים, שורות ריקות, אימוג'י). {קישור} קובע איפה הקישור; בלעדיו הוא בשורה נפרדת בסוף */
+const sendText=(name,link)=>{const me=(S.profile&&S.profile.name||'').trim();let t=sendMsgEl.value.trim()?sendMsgEl.value.replace(/^\s*\n/,'').replace(/[ \t]+$/,''):DEF_SENDMSG;if(!me)t=t.replace(/[ \t]*מאת[ \t]*\{שם\}/g,'');t=t.replace(/\{מסמך\}/g,niceName(name)).replace(/\{שם\}/g,me);
+ if(link==null)return t;return /\{קישור\}/.test(t)?t.replace(/\{קישור\}/g,link):t+(/\n$/.test(t)?'':'\n')+link};
 $('#sdGo').onclick=()=>busy($('#sdGo'),async()=>{const b=await mineBuilt();const fields=S.fields.filter(f=>f.other).map(f=>({page:f.page,x:f.x,y:f.y,w:f.w,h:f.h,type:f.type,label:f.label}));
  // גם הקובץ המקורי וכל השדות נשלחים, כדי שאפשר יהיה לערוך את המסמך אחרי השליחה (שלב 16ג)
  const edit=JSON.parse(JSON.stringify(S.fields));
  const note=$('#sdNote').value.trim(),to=$('#sdTo').value.trim(),upd=S.editSend;
  const r=upd?await own('updateSend',upd.id,{pdf:toB64(b),fields,note,to,edit}):await own('createSend',{name:S.name,pdf:toB64(b),fields,note,to,orig:toB64(S.bytes),edit});
  if(upd){S.editSend=null;$('#editV').hidden=true;$('#sdEdit').textContent='המסמך עודכן. זה הקישור החדש, והקישור הקודם כבר לא עובד.'}else $('#sdEdit').textContent=r.orig===undefined?'השרת לא דיווח על עותק לעריכה (גרסת שרת ישנה)':r.orig&&r.edit?'נשמר עותק לעריכה ✓':`לא נשמר עותק לעריכה (קובץ מקור: ${r.orig?'כן':'לא'}, שדות: ${r.edit?'כן':'לא'}, גודל שנשלח: ${r.gotOrig||0})`;S.sendLink=signLink(r.id,r.token);$('#sdLink').textContent=S.sendLink;$('#sdForm').hidden=true;$('#sdDone').hidden=false;IDB.clear()});
-async function shareLink(link,name){if(navigator.share){try{await navigator.share({title:niceName(name),text:sendText(name),url:link});return true}catch(e){if(e&&e.name==='AbortError')return false}}try{await navigator.clipboard.writeText(sendText(name)+'\n'+link);toast('ההודעה והקישור הועתקו');return true}catch(e){toast('העתיקו את הקישור ידנית');return false}}
+/* הקישור בתוך הטקסט (בלי url נפרד), כדי ש-WhatsApp לא יצמיד אותו לסוף ההודעה */
+async function shareLink(link,name){const msg=sendText(name,link);if(navigator.share){try{await navigator.share({title:niceName(name),text:msg});return true}catch(e){if(e&&e.name==='AbortError')return false}}try{await navigator.clipboard.writeText(msg);toast('ההודעה והקישור הועתקו');return true}catch(e){toast('העתיקו את הקישור ידנית');return false}}
 $('#sdShare').onclick=async()=>{if(await shareLink(S.sendLink,S.name))actionDone('send','הקישור לחתימה נשלח ✓')};
 $('#sdCopy').onclick=async()=>{try{await navigator.clipboard.writeText(S.sendLink);actionDone('send','הקישור לחתימה הועתק ✓')}catch(e){toast('לא הצלחתי להעתיק')}};
 
