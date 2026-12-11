@@ -495,7 +495,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-10 12:30';
+const BUILD='2026-12-11 08:00';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -682,6 +682,8 @@ const STL={pending:'ממתין לחתימה',signed:'נחתם',self:'חתמתי 
 const ACTL={dev:'נשמר במכשיר',share:'שותף',drive:'נשמר ב־Drive',send:'נשלח לחתימה'};
 const doneText=a=>['send','drive','dev','share'].filter(k=>a.includes(k)).map(k=>ACTL[k]).join(' · ');
 const fmtD=s=>s?new Date(s).toLocaleDateString('he-IL',{day:'numeric',month:'short'}):'';
+/* תאריך ושעה לשורות ברשימה: "9 בדצמ׳, 22:33" */
+const fmtDT=s=>s?fmtD(s)+', '+new Date(s).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}):'';
 let DOCS=[];
 const norm=n=>String(n||'').replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,80);
 let DRAFT=null,ITEMS=[],DSEL=null; // DSEL: מצב בחירה של כמה מסמכים (Set של מזהים), או null
@@ -719,9 +721,9 @@ async function cancelDocsUI(ids){const L=ITEMS.filter(x=>x.srv&&ids.includes(x.s
  toast(L.length===1?'המסמך בוטל':`${L.length} מסמכים בוטלו`);
  try{DOCS=await own('cancelDocs',ids)}catch(e){ITEMS=before;renderRows();toast('הביטול לא הצליח, המסמכים הוחזרו לרשימה: '+errMsg(e))}}
 function localItem(d){const dn=d.done||[];return{local:true,draft:d,name:d.name,status:dn.includes('send')?'pending':'signed',label:dn.includes('send')?'נשלח לחתימה':'הושלם',
- meta:esc(doneText(dn))+' · '+esc(fmtD(d.doneAt||d.at))}}
+ meta:esc(doneText(dn))+' · '+esc(fmtDT(d.doneAt||d.at))}}
 function srvItem(x){return{srv:x,name:x.name,status:x.status,label:STL[x.status]||'',
- meta:(x.to?esc(x.to)+' · ':'')+(x.status==='signed'?'נחתם '+esc(fmtD(x.signedAt))+(x.signer?' על ידי '+esc(x.signer):''):x.status==='self'?'נשמר ב־Drive '+esc(fmtD(x.createdAt)):'נשלח '+esc(fmtD(x.createdAt)))}}
+ meta:(x.to?esc(x.to)+'<br>':'')+(x.status==='self'?'נשמר ב־Drive ':'נשלח ')+esc(fmtDT(x.createdAt))+(x.updatedAt&&x.updatedAt>x.createdAt?' · נערך '+esc(fmtDT(x.updatedAt)):'')+(x.status==='signed'?'<br>נחתם '+esc(fmtDT(x.signedAt))+(x.signer?' על ידי '+esc(x.signer):''):'')}}
 function renderRows(){$('#docsL').innerHTML=ITEMS.map(rowHtml).join('');renderSel()}
 async function loadDocs(){DSEL=null;renderInbox();const d=await IDB.get();DRAFT=d&&d.bytes?d:null;const fin=!!(DRAFT&&(DRAFT.done||[]).length);
  /* קובץ שעוד לא נערך מופיע רק בתיקיית הטיוטות, לא ככרטיס "המשך עריכה" */

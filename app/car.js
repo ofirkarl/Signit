@@ -762,6 +762,8 @@ function photosModal(x){
   draw();md.style.display='block';md.scrollTop=0;
 }
 
+/* תאריך ושעה לשורה ברשימה */
+const stamp=s=>s?new Date(s).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}):'';
 function renderList(){
   const c=OW.contracts,S=OW.sel;
   shell(`${c.length?`<div class="selbar">${S?`<b>נבחרו ${S.size}</b><button class="btn ghost small" id="selAll">${S.size===c.length?'ניקוי הבחירה':'בחירת הכול'}</button><button class="btn ghost small" id="selCancel">סיום בחירה</button>${S.size?`<button class="btn main small" id="selDel">מחיקת ${S.size===1?'ההסכם שנבחר':S.size+' הסכמים'}</button>`:''}`:`<button class="btn ghost small" id="selOn">בחירה של כמה הסכמים</button>`}</div>`:''}
@@ -769,6 +771,7 @@ function renderList(){
     <div class="list-item">${S?`<label class="selbox"><input type="checkbox" data-sel="${x.id}" ${S.has(x.id)?'checked':''} aria-label="בחירת ההסכם של ${esc(x.to)}"></label>`:''}<div style="flex:1">
       <div class="nm">${esc(x.to)}</div>
       <div class="sub">${x.type==='monthly'?'חודשי':'יומי'} · ${esc(dmyShort(x.from))}${x.until&&x.until!==x.from?' – '+esc(dmyShort(x.until)):''}</div>
+      <div class="sub">נוצר ${esc(stamp(x.createdAt))}${x.updatedAt&&x.updatedAt>x.createdAt?' · נערך '+esc(stamp(x.updatedAt)):''}</div>
       ${x.status==='signed'?`<div class="sub">נחתם ע"י ${esc(x.signer)} · ${new Date(x.signedAt).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}</div>`:''}
       ${x.status==='signed'&&x.deliver==='whatsapp'?`<div class="sub" style="color:${x.waSent?'var(--ok)':'var(--wait)'};font-weight:700">${x.waSent?'ההסכם נשלח ללקוח בוואטסאפ':'הלקוח ביקש לקבל את ההסכם בוואטסאפ: '+esc(x.waPhone)}</div>`:''}
       <div class="sub" data-qp="${x.id}" style="color:var(--wait);font-weight:700"></div>

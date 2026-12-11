@@ -86,7 +86,7 @@ function createRec_(x) {
 }
 function summary_(r) {
   return { id: r.id, token: r.token, name: r.name, status: r.status, to: r.to || '', signer: r.signerName || '',
-    createdAt: r.createdAt, signedAt: r.signedAt || '', folderId: r.folderId || '', editable: !!(r.origId && r.editFields) };
+    createdAt: r.createdAt, signedAt: r.signedAt || '', updatedAt: r.updatedAt || '', folderId: r.folderId || '', editable: !!(r.origId && r.editFields) };
 }
 function indexFile_() {
   const fid = PROPS.getProperty('DIDX_ID');

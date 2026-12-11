@@ -236,7 +236,7 @@ function writeRec_(x) { x.file.setContent(JSON.stringify(x.rec)); }
 function summary_(r) {
   return {
     id: r.id, token: r.token, type: r.type, to: r.f.to, from: r.f.from, until: r.f.until, phone: r.f.phone,
-    status: r.status, createdAt: r.createdAt, signedAt: r.signedAt || '',
+    status: r.status, createdAt: r.createdAt, signedAt: r.signedAt || '', updatedAt: r.updatedAt || '',
     signer: r.signer ? r.signer.name : '', pdfUrl: r.pdfUrl || '', photoCount: r.photoCount || 0, folderId: r.folderId || '',
     deliver: r.signer ? (r.signer.deliver || '') : '', waPhone: r.signer ? (r.signer.waPhone || '') : '', waSent: !!r.waSent
   };
