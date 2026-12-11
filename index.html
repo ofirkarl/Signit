@@ -495,7 +495,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-11 08:00';
+const BUILD='2026-12-11 08:30';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -691,11 +691,11 @@ function rowHtml(it,i){const pill=`<span class="st ${esc(it.status)}">${esc(it.l
  const box=DSEL&&sid?`<label class="selbox"><input type="checkbox" data-sel="${esc(sid)}" ${DSEL.has(sid)?'checked':''} aria-label="בחירת ${esc(it.name)}"></label>`:'';
  /* כפתורים לפי מצב, הפעולה העיקרית ראשונה:
     ממתין: שליחת הקישור · צפייה · עריכה (אותו מסמך, קישור חדש) · ביטול
-    נחתם: צפייה · החזרה לחתימה (מאפס ופותח שליחה של אותו קישור) · עריכה כמסמך חדש · מחיקה
+    נחתם: שליחת העותק החתום (PDF) · צפייה · החזרה לחתימה (מאפס ופותח שליחה של אותו קישור) · עריכה כמסמך חדש · מחיקה
     שמרתי: צפייה · עריכה כמסמך חדש · מחיקה.  טיוטה במכשיר: המשך עריכה · צפייה */
  const st=it.srv&&it.srv.status,B=[];
  if(st==='pending'){B.push(['send','שליחת הקישור',1],['view','צפייה']);if(it.srv.editable)B.push(['sedit','עריכה']);B.push(['cancel','ביטול',2])}
- else if(st==='signed')B.push(['view','צפייה',1],['resend','החזרה לחתימה'],['edit','עריכה כמסמך חדש'],['cancel','מחיקה',2]);
+ else if(st==='signed')B.push(['sendpdf','שליחת העותק החתום',1],['view','צפייה'],['resend','החזרה לחתימה'],['edit','עריכה כמסמך חדש'],['cancel','מחיקה',2]);
  else if(sid)B.push(['view','צפייה',1],['edit','עריכה כמסמך חדש'],['cancel','מחיקה',2]);
  else B.push(['edit','המשך עריכה',1],['view','צפייה']);
  const acts=DSEL?'':`<div class="grp">${B.map(([a,l,k])=>`<button${k===1?' class="pri"':k===2?' class="dng"':''} data-a="${a}">${l}</button>`).join('')}</div>`;
@@ -749,6 +749,8 @@ $('#docsL').addEventListener('click',async e=>{const b=e.target.closest('[data-a
  /* איפוס החתימה: חוזר ל"ממתין" עם אותו קישור. שכפול: מסמך חדש לחתימה עם קישור חדש */
  if(b.dataset.a==='ren'){const n=await askName(it.name);if(!n||n===it.name)return;b.disabled=true;
   try{await own('renameDoc',it.srv.id,n);const c=LS.get('sd.docs',[]).map(x=>x.id===it.srv.id?{...x,name:n}:x);LS.set('sd.docs',c);toast('השם עודכן');await loadDocs()}catch(err){toast('השם לא עודכן: '+errMsg(err));b.disabled=false}return}
+ /* העותק החתום כקובץ PDF, לשליחה ללקוח (וואטסאפ, מייל) */
+ if(b.dataset.a==='sendpdf'){b.disabled=true;try{const by=await itemBytes(it);await shareFile(by,outName(it.name),'מצורף העותק החתום של "'+niceName(it.name)+'". תודה!')}catch(err){toast(errMsg(err))}b.disabled=false;return}
  if(b.dataset.a==='send'){shareLink(signLink(it.srv.id,it.srv.token),it.name);return}
  if(b.dataset.a==='resend'){if(!confirm(`להחזיר את "${it.name}" לחתימה?
 
