@@ -19,6 +19,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="shared/core.js"></script>
+<script>/* מעבר מהכתובת הישנה: sw.js בכתובת הישנה מעביר לכאן את localStorage ב־#mig=. מתקבל רק במכשיר שעוד לא מחובר לאף שרת, ולא דורס ערך קיים */
+(function(){var h=location.hash;if(h.indexOf('#mig=')!==0)return;try{var o=JSON.parse(decodeURIComponent(h.slice(5)));if(!localStorage.getItem('sd.server')&&!localStorage.getItem('signit_owner_url'))for(var k in o)if(typeof o[k]==='string'&&localStorage.getItem(k)===null)localStorage.setItem(k,o[k])}catch(e){}history.replaceState(null,'',location.pathname+location.search)})();</script>
 <style>
 /* 17A, "midnight": one palette for the whole app (app/car.css copies it). --paper stays white for anything that shows a PDF or a signature. */
 :root{--bg:#0E1020;--card:#171A2E;--card2:#1E2238;--line:#262A45;--field:#0E1020;--ink:#E6E8F5;--mut:#9599B8;--acc:#8EA2FF;--accInk:#0E1236;--accSoft:#8EA2FF1f;--b2:#262A45;--paper:#fff;--pen:#1f37c4;--tab:#ff6a2b;--ok:#5EEAD4;--warn:#FBBF24;--bad:#F87171;--mono:"IBM Plex Mono",ui-monospace,monospace;--navh:0px;color-scheme:dark}
@@ -495,7 +497,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-12 09:00';
+const BUILD='2026-12-13 10:00';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
