@@ -495,7 +495,7 @@ body.carsign #v-car>.bar{display:none}
 
 <script>
 {
-const BUILD='2026-12-11 08:30';
+const BUILD='2026-12-12 09:00';
 const ICDOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 17c1.5-2 2.5-2 3.5-.5s2 1.5 3.5-.5"/></svg>';
 const ICREF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
 const ICSEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><path d="m14 6 2 2 4-4"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17 2 2 4-4"/></svg>';
@@ -1303,7 +1303,7 @@ function message(h,p,actions,kind){kind=kind||'info';$('#msgH').textContent=h;$(
  const a=$('#msgA');a.innerHTML='';(actions||[]).forEach(([t,fn,primary])=>{const b=document.createElement('button');b.className=primary?'btn1':'btn2';b.textContent=t;b.onclick=fn;a.appendChild(b)});
  const c=$('#msgC');c.style.animation='none';void c.offsetWidth;c.style.animation='';show('msg')}
 async function startSigner(){message('טוען את המסמך…','רגע, המסמך בדרך אליך.',null,'load');
- try{const d=await api('getDoc',Q.get('d'),Q.get('t'));if(d.status==='signed'){message('המסמך הזה כבר נחתם','העותק החתום נמצא אצל השולח. תודה!',null,'ok');return}
+ try{const d=await api('getDoc',Q.get('d'),Q.get('t'));if(d.status==='signed'){if(d.pdf){const b=fromB64(d.pdf),n=outName(d.name);message('המסמך הזה כבר נחתם','אפשר להוריד מכאן את העותק החתום.',[['הורדת העותק החתום',()=>saveToDevice(b,n),true],['שיתוף',()=>shareFile(b,n)]],'ok')}else message('המסמך הזה כבר נחתם','העותק החתום נמצא אצל השולח. תודה!',null,'ok');return}
   S.note=d.note||'';await openBytes(fromB64(d.pdf),d.name,{fields:(d.fields||[]).map(f=>({...f,id:uid(),other:false,src:'sent',value:f.type==='check'?false:f.type==='date'?today():''}))});
   toast('ממלאים את השדות המסומנים וחותמים. "מילוי שדות" עובר עליהם אחד אחד.')}
  catch(e){const m=errMsg(e);if(/עודכן/.test(m)){message('המסמך עודכן','השולח עדכן את המסמך אחרי ששלח אותו. בקשו ממנו את הקישור החדש.');return}if(/בוטל/.test(m)){message('המסמך בוטל','השולח ביטל את המסמך, או שהקישור לא תקין. אם צריך לחתום, בקשו ממנו קישור חדש.');return}message('לא הצלחתי לפתוח את המסמך',m==='הקישור לא תקין'?'הקישור לא תקין או שפג תוקפו. בקשו מהשולח קישור חדש.':m,[['נסו שוב',()=>location.reload(),true]],'err')}}
@@ -1311,7 +1311,7 @@ function submitSigned(){const f=sorted().find(x=>!hasVal(x));if(f){toast('יש �
  /* בזמן השליחה מסך "שולח…" מונפש. בשגיאה חוזרים למסמך עם הודעה, והכול נשאר מלא */
  busy($('#nextB'),async()=>{message('שולח את המסמך החתום…','זה לוקח כמה שניות. אל תסגרו את הדף.',null,'load');
   try{const b=await buildPdf();const signer=(S.fields.find(f=>f.type==='name'&&f.value)||{}).value||'';await api('submitSigned',Q.get('d'),Q.get('t'),{pdf:toB64(b),signer});
-   message('המסמך נחתם ונשלח','תודה! עותק חתום נשמר אצל השולח. אפשר לשמור עותק גם לעצמך.',[['שמירת עותק',()=>saveToDevice(b,outName()),true],['שיתוף',()=>shareFile(b,outName())]],'ok')}
+   message('המסמך נחתם ונשלח','תודה! עותק חתום נשמר אצל השולח. כדאי להוריד עותק גם לעצמכם. אפשר גם לחזור לקישור מאוחר יותר ולהוריד אותו שוב.',[['הורדת העותק החתום',()=>saveToDevice(b,outName()),true],['שיתוף',()=>shareFile(b,outName())]],'ok')}
   catch(e){show('doc');throw e}})}
 
 /* ================= agent ================= */

@@ -341,7 +341,12 @@ function getDoc(id, t) {
   let rec;
   try { rec = loadRec_(id).rec; } catch (err) { throw new Error(GONE_); }
   checkToken_(rec, t);
-  if (rec.status === 'signed') return { name: rec.name, status: 'signed', signedAt: rec.signedAt };
+  if (rec.status === 'signed') {
+    // the signer may come back later for their copy of the signed PDF
+    let pdf = '';
+    try { if (rec.signedId) pdf = Utilities.base64Encode(DriveApp.getFileById(rec.signedId).getBlob().getBytes()); } catch (err) {}
+    return { name: rec.name, status: 'signed', signedAt: rec.signedAt, pdf: pdf };
+  }
   return { name: rec.name, status: rec.status, note: rec.note || '', fields: rec.fields || [],
     pdf: Utilities.base64Encode(DriveApp.getFileById(rec.srcId).getBlob().getBytes()) };
 }
