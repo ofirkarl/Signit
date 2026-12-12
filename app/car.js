@@ -26,10 +26,15 @@ function sign(host, cfg) {
 function attach(host) {
   if (!ROOT) {
     ROOT = host.attachShadow({ mode: 'open' });
-    ROOT.innerHTML = '<link rel="stylesheet" href="app/car.css' + CSS_Q + '">' +
+    // until car.css arrives nothing is styled (.hidden does nothing, so the car drawing #carImg flashes):
+    // keep the screen invisible until the stylesheet loads or fails
+    host.style.visibility = 'hidden';
+    ROOT.innerHTML = '<style>.hidden{display:none}</style><link rel="stylesheet" href="app/car.css' + CSS_Q + '">' +
       '<div id="app"></div><div class="toast" id="toast"></div><div class="qbar hidden" id="qbar"></div>' +
       '<div class="overlay" id="busy"><div><div id="busyTxt" style="white-space:pre-line">רגע…</div><button class="btn ghost small hidden" id="busyStop" style="margin-top:14px;color:#fff;border-color:#fff">עצירה</button></div></div><div class="modal" id="modal"></div>' +
       '<img id="carImg" class="hidden" alt="" src="' + CAR_IMG + '">';
+    const css = ROOT.querySelector('link'), showHost = () => { host.style.visibility = ''; };
+    if (css.sheet) showHost(); else { css.onload = css.onerror = showHost; setTimeout(showHost, 4000); }
   }
 }
 
