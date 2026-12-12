@@ -140,7 +140,7 @@ let APPURL_ = null;
 function appUrl_() { return APPURL_ || (APPURL_ = ScriptApp.getService().getUrl()); }
 
 /* ---------- קישורים למסך החתימה ב-Signit ---------- */
-const SIGNIT_URL = 'https://ofirkarl.github.io/Signit/';
+const SIGNIT_URL = 'https://signit.ofiwan.com/';
 function depId_(c) {                                  // מזהה הפריסה: מה-Signit של החותם (c), ואם אין, מכתובת השירות
   if (c && /^[\w-]+$/.test(String(c))) return String(c);
   const m = String(appUrl_() || '').match(/\/macros\/s\/([\w-]+)\/exec/);

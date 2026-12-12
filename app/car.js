@@ -145,7 +145,7 @@ async function compress(file,max=1600,q=.8){
 }
 const need=d=>{if(!d)throw new Error('לא ניתן לקרוא את התמונה');return d};
 /* קישור החתימה תמיד מוביל למסך החתימה ב-Signit, לפי הפריסה שהבעלים מחובר אליה (BOOT.url) */
-const SIGNIT='https://ofirkarl.github.io/Signit/';
+const SIGNIT='https://signit.ofiwan.com/';
 function depOf(u){const m=String(u||'').match(/\/macros\/s\/([\w-]+)\/exec/);return m?m[1]:''}
 function signitLink(u){const id=(String(u||'').match(/[?&]id=([^&#]+)/)||[])[1],t=(String(u||'').match(/[?&]t=([^&#]+)/)||[])[1],d=depOf(BOOT.url);
   return id&&t&&d?SIGNIT+'?c='+d+'&id='+id+'&t='+t:u}
