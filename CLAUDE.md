@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A static site served from GitHub Pages at `https://ofirkarl.github.io/Signit/`. It has no build step, package manager, linter, or tests. Each app is plain HTML and inline JS, and libraries load from CDNs (pdf.js 3.11.174 and pdf-lib 1.17.1 from cdnjs). All UI text, comments and user-facing errors are in Hebrew, and the UI is RTL (`lang="he" dir="rtl"`).
+A static site served from GitHub Pages at `https://signit.ofiwan.com/` (custom domain, file `CNAME`; DNS is a CNAME `signit` → `ofirkarl.github.io` in Cloudflare, DNS only). The old address `ofirkarl.github.io/Signit/…` redirects there with path and query. On that redirect the old `sw.js` (`moveOut`) hands the device's localStorage to the new address in `#mig=`, received by the small script at the top of `index.html`; keep both while old installs exist. It has no build step, package manager, linter, or tests. Each app is plain HTML and inline JS, and libraries load from CDNs (pdf.js 3.11.174 and pdf-lib 1.17.1 from cdnjs). All UI text, comments and user-facing errors are in Hebrew, and the UI is RTL (`lang="he" dir="rtl"`).
 
 **One app with an opening screen.** Signit is a single installable app with two features, car agreements and documents, offered on its home screen. An earlier split (`09458a5`) was not wanted by the owner, so never split it again. The merge plan, its history and what is still untested are in [PLAN.md](PLAN.md); update it when you finish work.
 
